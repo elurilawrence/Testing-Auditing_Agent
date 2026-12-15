@@ -1,0 +1,19 @@
+id: auditpilot-debug-endpoint
+info:
+  name: Debug toolbar may be exposed
+  author: auditpilot
+  severity: low
+  classification:
+    cwe-id: CWE-489
+http:
+  - method: GET
+    path:
+      - "{{RootURL}}/_profiler/"
+    redirects: false
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        words: ["Symfony", "profiler"]
+        condition: and

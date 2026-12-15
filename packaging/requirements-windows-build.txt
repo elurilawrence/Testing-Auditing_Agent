@@ -1,0 +1,4 @@
+# Match the source runtime; include optional desktop and MySQL adapters in EXE builds.
+-r ../requirements.txt
+-r ../requirements-desktop.txt
+-r ../requirements-db.txt

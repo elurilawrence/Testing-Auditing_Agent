@@ -1,0 +1,41 @@
+rules:
+  - id: auditpilot.js.dynamic-eval
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Dynamic evaluation needs a trusted-input review.
+    pattern: eval($X)
+    metadata:
+      cwe: CWE-95
+      fix: Replace dynamic evaluation with explicit operations and validate data flow.
+  - id: auditpilot.js.html-sink
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: HTML assignment needs sanitization and data-flow review.
+    pattern: $E.innerHTML = $X
+    metadata:
+      cwe: CWE-79
+      fix: Use textContent or a reviewed sanitizer for untrusted HTML.
+  - id: auditpilot.php.sql-query
+    languages: [php]
+    severity: WARNING
+    message: Concatenated SQL construction needs review.
+    pattern: mysqli_query($CONN, $A . $B)
+    metadata:
+      cwe: CWE-89
+      fix: Use parameterized SQL and review untrusted input flow.
+  - id: auditpilot.java.process-exec
+    languages: [java]
+    severity: WARNING
+    message: Process execution needs command and argument validation.
+    pattern: Runtime.getRuntime().exec($X)
+    metadata:
+      cwe: CWE-78
+      fix: Use an argument array and reject untrusted executable/argument input.
+  - id: auditpilot.python.eval
+    languages: [python]
+    severity: WARNING
+    message: Dynamic evaluation needs a trusted-input review.
+    pattern: eval($X)
+    metadata:
+      cwe: CWE-95
+      fix: Avoid evaluating untrusted text.

@@ -1,0 +1,26 @@
+.venv/
+.downloads/
+__pycache__/
+.pytest_cache/
+.hypothesis/
+browsers/
+models/
+tools/java/
+tools/zap/
+tools/gitleaks/
+tools/llama/
+tools/.installed-*
+vendor/wheels/
+vendor/go/
+build/
+release/
+packaging/payload.zip
+*.pyc
+
+/tools/node/
+/tools/nuclei/
+/tools/opengrep/
+
+# Local DB verification credentials
+*.private.json
+.auditpilot-db.json

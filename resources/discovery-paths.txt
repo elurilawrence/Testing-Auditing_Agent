@@ -1,0 +1,17 @@
+robots.txt
+sitemap.xml
+openapi.json
+swagger.json
+api-docs
+api
+api/health
+health
+status
+dashboard
+admin
+login
+about
+contact
+help
+reports
+users

@@ -1,0 +1,8 @@
+AuditPilot 2.0.0 report update
+
+The PDF update is already included in this full source package.
+
+PowerShell
+.\.venv\Scripts\python.exe run.py serve --port 8899
+
+Download report.pdf on the dashboard to rebuild an old report from saved results when available. If only the old PDF exists, its original format is retained.

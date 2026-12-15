@@ -1,0 +1,3 @@
+Historical 1.6 focused-suite output; see VALIDATION_TEST_OUTPUT.txt for the current 1.7 full suite.
+..................................                                       [100%]
+34 passed in 7.01s

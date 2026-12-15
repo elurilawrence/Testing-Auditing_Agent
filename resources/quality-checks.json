@@ -1,0 +1,261 @@
+{
+  "version": "2.0",
+  "source_file": "Quality Check Report.xlsx",
+  "source_sha256": "ef5b6bcd4b42346a9d37c4cb9f49c2b781c598aba9add927edf229155c832aaf",
+  "count": 28,
+  "numbering_note": "Only the 28 numbered rows in Quality Check Report.xlsx are active. The earlier 103-row workbook is removed.",
+  "items": [
+    {
+      "id": "QCR-001",
+      "number": 1,
+      "title": "404 Error every page api is not respondiing redirec to 404 page",
+      "category": "browser",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B2",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-002",
+      "number": 2,
+      "title": "Directory listing (.html) to be displayed",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B3",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-003",
+      "number": 3,
+      "title": "Proper server side validation mechanism that is intended to protect the server.",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B4",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-004",
+      "number": 4,
+      "title": "login into same account at the same time from different browsers.",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B5",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-005",
+      "number": 5,
+      "title": "Port misconfiguration (Application is being hosted on HTTP and HTTPS)(.ht access)",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B6",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-006",
+      "number": 6,
+      "title": "Sensitive Information Disclosure (Mask Aadhaar numbers and display only last 4 digits.)",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B7",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-007",
+      "number": 7,
+      "title": "OTP Bypass (logged into the application with wrong OTP.)",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B8",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-008",
+      "number": 8,
+      "title": "Unrestricted File Upload check",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B9",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-009",
+      "number": 9,
+      "title": "Unauthenticated user to access the pages (proper permission to access application/website/dashboard)",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B10",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-010",
+      "number": 10,
+      "title": "Razor Pay Call-backs",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B11",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-011",
+      "number": 11,
+      "title": "Quality Check (Node Alerts, APIs Check, HTTP Error Handling, in Local Storage, Network & Console Remove the OTP)",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B12",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-012",
+      "number": 12,
+      "title": "Node errors and Http errors and API checks",
+      "category": "browser",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B13",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-013",
+      "number": 13,
+      "title": "Image Size Must Be Fixed Mention Size (With Good Quality Display)",
+      "category": "browser",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B14",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-014",
+      "number": 14,
+      "title": "Display Proper alert messages in some conditions",
+      "category": "browser",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B15",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-015",
+      "number": 15,
+      "title": "Improve the response time while adding and updating the Profile and Description Allow the special characters and single quotes",
+      "category": "browser",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B16",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-016",
+      "number": 16,
+      "title": "All the CRM Based Dashboards must have mobile Responsive",
+      "category": "browser",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B17",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-017",
+      "number": 17,
+      "title": "SQL Injection    Broken Access Control      Formula Injection    Insecure Communication",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B18",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-018",
+      "number": 18,
+      "title": "Cross Origin Resource Sharing (CORS) Misconfiguration",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B19",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-019",
+      "number": 19,
+      "title": "OTP Bypass OTP Bruteforce   OTP Reuse   OTP Flooding",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B20",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-020",
+      "number": 20,
+      "title": "Sensitive Information Disclosure",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B21",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-021",
+      "number": 21,
+      "title": "Using Components of known Vulnerabilities",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B22",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-022",
+      "number": 22,
+      "title": "Captcha   &   JWT  Tokens",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B23",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-023",
+      "number": 23,
+      "title": "security Headers     &  File Content",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B24",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-024",
+      "number": 24,
+      "title": "Server side bypass",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B25",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-025",
+      "number": 25,
+      "title": "Improper Error Handling Otp expires",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B26",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-026",
+      "number": 26,
+      "title": "Sub Resource Integrity (SRI) check not implemented",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B27",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-027",
+      "number": 27,
+      "title": "Click jacking Attack",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B28",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    },
+    {
+      "id": "QCR-028",
+      "number": 28,
+      "title": "Server side validation Every passing data",
+      "category": "security",
+      "source_sheet": "Quality Check Report",
+      "source_cell": "B29",
+      "prerequisite": "Requires an executed, applicable check with a known expected result. Server-side, role, payment, OTP lifecycle and upload checks need isolated fixtures; absent evidence is not a pass."
+    }
+  ]
+}

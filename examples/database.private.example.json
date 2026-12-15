@@ -1,0 +1,11 @@
+{
+  "environment": "isolated-testing",
+  "read_only": true,
+  "driver": "mysql",
+  "host": "127.0.0.1",
+  "port": 3306,
+  "database": "YOUR_ISOLATED_TEST_DATABASE",
+  "user": "YOUR_SELECT_ONLY_USER",
+  "password": "SET_LOCALLY_DO_NOT_COMMIT",
+  "allow_tables": ["YOUR_CONFIRMED_TEST_TABLE"]
+}

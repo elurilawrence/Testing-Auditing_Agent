@@ -1,0 +1,1 @@
+{"name":"auditpilot-local-tools","version":"1.7.0","private":true,"description":"Pinned local-only QA tool runtimes; installed with lifecycle scripts disabled","dependencies":{"lighthouse":"13.8.0","retire":"6.1.2","pixelmatch":"8.0.0","pngjs":"7.0.0","puppeteer-core":"26.1.0"}}

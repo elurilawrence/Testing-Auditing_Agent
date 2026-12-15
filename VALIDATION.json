@@ -1,0 +1,67 @@
+{
+  "version": "2.0.0",
+  "date": "2026-12-14",
+  "distribution": "Complete source; Windows EXE not rebuilt",
+  "platform": "Linux Python 3.12 / real Chromium headless shell / real HTTP and SQLite fixtures",
+  "final_release_checks": {
+    "passed": 46,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 62.68,
+    "test_files": [
+      "test_v2_workflows.py",
+      "test_document_flow.py",
+      "test_issue_view.py",
+      "test_dashboard_ui.py",
+      "test_webserver.py"
+    ]
+  },
+  "earlier_regression": {
+    "non_browser_passed": 168,
+    "seconds": 25.47,
+    "broader_suite_passed": 240,
+    "broader_suite_failed_initially": 2,
+    "broader_suite_skipped": 5,
+    "broader_suite_seconds": 436.04,
+    "failure_cause": "UI row lookup ran before asynchronously loaded list data was visible.",
+    "resolution": "Wait for a new collection read response (excluding previous in-flight requests), settled visible table, then the owned row. Both failing scenarios plus a delayed-list fixture passed in the final release checks. No writes were replayed.",
+    "skip_reason": "Optional native scanner/managed Node validation binaries were not installed in this source checkout."
+  },
+  "additional_checks": {
+    "post_fix_navigation_live_download_regression_passed": 47,
+    "seconds": 131.3,
+    "pdf_visual_review": "Rendered a representative failed CRUD report with pdftoppm and inspected its page; pypdf verified full inputs/steps/API/record evidence.",
+    "pdf_and_core_subset_passed": 42,
+    "pdf_and_core_subset_seconds": 83.47
+  },
+  "verified_behaviors": [
+    "Actual browser field input, blur and reflected value",
+    "Standard browser create/read/update/soft delete through application requests",
+    "Automatic simple-form synthetic data",
+    "SELECT-only SQLite verification with existing record untouched",
+    "d_in=0 after create/update and retained d_in=1 after delete",
+    "Lost update, incorrect deletion flag and hard deletion detected as failures",
+    "Delayed list loading waits for the new read, without write retries",
+    "One-shot exact-origin/path/method/payload write gate",
+    "Modal X failure, footer Close recovery and print interception",
+    "Full failed-case details in issue-only PDF/Word; no success rows or remediation",
+    "Same-request API/workflow deduplication with complete execution preservation",
+    "Regression baseline isolation by known role and specification",
+    "Ollama optional-local-only suggestion adapter using a mocked model response",
+    "Existing dashboard/login/OTP/download/recovery and navigation regression checks"
+  ],
+  "not_validated": [
+    "Actual Windows desktop/packaged EXE execution",
+    "User Invest Kadapa deployment or database",
+    "Actual MySQL server connection (SQLite verifier exercised; MySQL adapter supplied)",
+    "Real local LLM model quality/performance",
+    "Missing optional native scanner/Node assets"
+  ],
+  "scope_limits": [
+    "Standard REST resource forms supported; custom/RPC, nested payloads, multi-step wizards, ambiguous/unlabeled controls need adapters",
+    "Existing assisted login preserved; blind automatic wrong-password/OTP retries not introduced",
+    "Physical/native printing unverified; print preview suppressed",
+    "No universal business oracle, exhaustive endpoint discovery, all possible screen sizes or native-app support claim",
+    "28-check current workbook retained; old 103-check rules excluded"
+  ]
+}
