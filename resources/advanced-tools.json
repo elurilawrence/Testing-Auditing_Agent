@@ -1,0 +1,37 @@
+{
+  "opengrep": {
+    "version": "v2.1.0",
+    "url": "https://github.com/opengrep/opengrep/releases/download/v2.1.0/opengrep_windows_x86.zip",
+    "sha256": "de250811f7209619e4fdafff55e5f13cb24a70c9cb0ea86435c2c92393ea04ab",
+    "filename": "opengrep_windows_x86.zip",
+    "repository": "opengrep/opengrep"
+  },
+  "nuclei": {
+    "version": "v3.11.1",
+    "url": "https://github.com/projectdiscovery/nuclei/releases/download/v3.11.1/nuclei_3.11.1_windows_amd64.zip",
+    "sha256": "bb6cb9ff8939b753f6fcab06fd30a15f5bc61d8382a597871334c007a85ff9d2",
+    "filename": "nuclei_3.11.1_windows_amd64.zip",
+    "repository": "projectdiscovery/nuclei"
+  },
+  "katana": {
+    "version": "v1.9.0",
+    "url": "https://github.com/projectdiscovery/katana/releases/download/v1.9.0/katana_1.9.0_windows_amd64.zip",
+    "sha256": "9e74ba15955c6dcff1548d027f0b2bbad9addffba2c6817cc2a237754d6e62bd",
+    "filename": "katana_1.9.0_windows_amd64.zip",
+    "repository": "projectdiscovery/katana"
+  },
+  "ffuf": {
+    "version": "v2.3.0",
+    "url": "https://github.com/ffuf/ffuf/releases/download/v2.3.0/ffuf_2.3.0_windows_amd64.zip",
+    "sha256": "091c8a22d0c7fbe07d343b3ae2c213dbd37b38a8a2ed40631fcd3128ea1764fb",
+    "filename": "ffuf_2.3.0_windows_amd64.zip",
+    "repository": "ffuf/ffuf"
+  },
+  "node": {
+    "version": "v24.24.0",
+    "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip",
+    "sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
+    "filename": "node-v24.24.0-win-x64.zip",
+    "strip": 1
+  }
+}

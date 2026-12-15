@@ -1,0 +1,45 @@
+{
+  "build": "AuditPilot 1.0.0 Windows x64",
+  "automated_test_suite": {
+    "passed": 20,
+    "failed": 0,
+    "scope": "Unit and controlled Chromium headless-shell integration tests on Linux"
+  },
+  "verified": [
+    "URL and encoded side-effect policy",
+    "Write blocking during OTP login",
+    "Credential redaction",
+    "Read-only source inventory",
+    "Read-only SQLite integrity",
+    "HTTP 500 and asset failures",
+    "Responsive overflow evidence",
+    "Declared HTML boundary validation",
+    "Inline OpenAPI response mismatch",
+    "Referenced schemas explicitly blocked",
+    "OSV advisory matches not asserted as exploits",
+    "Masked-input screenshots",
+    "PDF and DOCX generation",
+    "Partial journal recovery",
+    "Cancellation report generation",
+    "Offscreen Qt UI rendering",
+    "Qt QProcess worker-to-UI completion",
+    "ZAP 2.17.1 passive proxy findings on a controlled fixture with zero writes",
+    "Local llama.cpp inference using the bundled compact Qwen model"
+  ],
+  "not_verified": [
+    "Native Windows execution",
+    "Windows-specific Java/browser/model startup",
+    "Real application OTP/SMS provider",
+    "Production-scale deployment"
+  ],
+  "not_implemented": [
+    "Native Android/iOS automation",
+    "Active SQLi/XSS exploitation",
+    "Load and stress generation",
+    "Mutating CRUD fixtures",
+    "Remote database adapters",
+    "Autonomous verification of unknown business requirements"
+  ],
+  "distribution": "Unsigned, self-extracting Windows GUI PE executable; no separate Python/Node/Java installation",
+  "disclosure": "This is not the complete enterprise roadmap. Read FEATURE_MATRIX.md."
+}

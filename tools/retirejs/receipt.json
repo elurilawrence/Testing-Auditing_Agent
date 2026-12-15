@@ -1,0 +1,7 @@
+{
+  "url": "https://raw.githubusercontent.com/RetireJS/retire.js/432538543ac16b1ab3c1d22f89a103d50624a130/repository/jsrepository-v5.json",
+  "sha256": "d715ddfe6ccdf167abcb74293a29a6d600e6292deed7fb19d1a68a90da334cd2",
+  "revision": "432538543ac16b1ab3c1d22f89a103d50624a130",
+  "retrieved": "2026-12-12",
+  "scope": "Known JavaScript library advisories; no proof of exploitability"
+}

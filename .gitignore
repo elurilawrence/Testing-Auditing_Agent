@@ -1,0 +1,27 @@
+.venv/
+.downloads/
+__pycache__/
+.pytest_cache/
+.hypothesis/
+browsers/
+models/
+tools/java/
+tools/zap/
+tools/gitleaks/
+tools/llama/
+tools/.installed-*
+vendor/wheels/
+vendor/go/
+build/
+release/
+packaging/payload.zip
+*.pyc
+<<<<<<< HEAD
+
+/tools/node/
+/tools/nuclei/
+/tools/opengrep/
+=======
+>>>>>>> 030756a (first commit)
+
+/tools/**/*.exe

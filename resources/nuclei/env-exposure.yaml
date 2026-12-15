@@ -1,0 +1,18 @@
+id: auditpilot-env-exposure
+info:
+  name: Environment configuration may be publicly readable
+  author: auditpilot
+  severity: high
+  classification:
+    cwe-id: CWE-200
+http:
+  - method: GET
+    path:
+      - "{{RootURL}}/.env"
+    redirects: false
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: regex
+        regex: ['(?m)^(APP_KEY|DB_PASSWORD|DATABASE_URL|SECRET_KEY)\s*=']

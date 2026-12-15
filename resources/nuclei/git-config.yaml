@@ -1,0 +1,19 @@
+id: auditpilot-git-config-exposure
+info:
+  name: Git configuration publicly readable
+  author: auditpilot
+  severity: medium
+  classification:
+    cwe-id: CWE-200
+http:
+  - method: GET
+    path:
+      - "{{RootURL}}/.git/config"
+    redirects: false
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        words: ["[core]", "repositoryformatversion"]
+        condition: and
