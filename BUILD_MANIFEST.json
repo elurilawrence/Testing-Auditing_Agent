@@ -1,5 +1,9 @@
 {
+<<<<<<< HEAD
   "version": "2.0.0",
+=======
+  "version": "1.0.0",
+>>>>>>> origin/main
   "python": "3.12.10",
   "packages": [
     {
@@ -392,6 +396,7 @@
     "temurin17-binaries-release.json": "jdk-17.0.21.1+2",
     "gitleaks-release.json": "v8.30.1",
     "llama-binaries.json": "b13171"
+<<<<<<< HEAD
   },
   "kind": "cumulative-source-patch",
   "base_commit": "eebeb9488d5aed9576eb9b6a054c2729512e1817",
@@ -402,3 +407,7 @@
   },
   "historical_binary_metadata": "Package wheels below are retained historical pins, not evidence of a new executable build."
 }
+=======
+  }
+}
+>>>>>>> origin/main

@@ -94,7 +94,11 @@ def test_password_flow_does_not_submit_after_username_and_surfaces_error(local_d
     def event(e,q,r):
         if e.get('stage') in ('credentials','identity') and 'identity' not in steps:
             assert e['mode']=='username_password';steps.add('identity');q.put({'action':'identity','value':'tester'})
+<<<<<<< HEAD
         elif e.get('stage') in ('credentials','password') and not e.get('busy') and 'identity' in steps and 'bad' not in steps:
+=======
+        elif 'Username entered.' in e.get('message','') and 'bad' not in steps:
+>>>>>>> origin/main
             assert not AuthSite.logins;steps.add('bad');q.put({'action':'secret','value':'BadPass!99'})
         elif e.get('error')=='Password incorrect' and 'continue' not in steps:
             steps.add('continue');q.put({'action':'continue'})

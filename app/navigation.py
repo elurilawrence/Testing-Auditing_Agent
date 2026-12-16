@@ -180,7 +180,10 @@ class Explorer:
         locator=await self.find_control(page,action)
         if locator is None:raise ValueError('Navigation control is no longer visible: '+action['text'])
         await locator.click(timeout=5000);self.action_count+=1;await self.ready(page)
+<<<<<<< HEAD
         self.run.current_steps.append({'number':len(self.run.current_steps)+1,'action':'Click navigation control','target':action['text'],'expected':'Selected page/module opens','actual':'Click completed; page settled','status':'Passed'})
+=======
+>>>>>>> origin/main
     @staticmethod
     def action_key(action):return (action.get('selector'),action.get('text'),action.get('route_url'))
     async def navigate_to(self,page,url,control=None):
@@ -332,6 +335,7 @@ class Explorer:
         self.add_url(page.url,'Starting page');self.emit()
         while self.queue and len(self.visited)<self.page_limit and time.monotonic()-self.started<self.time_limit and self.action_count<self.max_actions and not self.run.cancel.is_set():
             task=self.queue.popleft();task.state='Checking';self.emit()
+<<<<<<< HEAD
             self.run.current_module=task.label;self.run.current_page_id=task.key;self.run.current_steps=[]
             self.run.progress('Pages & modules',f'Opening {task.label} · {len(self.visited)} checked, {len(self.queue)} waiting',35)
             try:
@@ -344,6 +348,12 @@ class Explorer:
                         await self.audit.analyze(page,'dialog-'+task.key+'-desktop')
                         await self.layout_current(page,task)
                     await guards.recover(page)
+=======
+            self.run.current_module=task.label;self.run.current_page_id=task.key
+            self.run.progress('Pages & modules',f'Opening {task.label} · {len(self.visited)} checked, {len(self.queue)} waiting',35)
+            try:
+                fingerprint=await self.restore(page,task)
+>>>>>>> origin/main
                 if self.run.cancel.is_set():task.state='Blocked';task.reason='Scan stopped by user.';break
                 identity=canonical(page.url)+'|'+hashlib.sha256((fingerprint or '').encode()).hexdigest()
                 if identity in self.states:task.state='Duplicate';task.reason='This page/content was already checked.';self.emit();continue

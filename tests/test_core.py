@@ -122,7 +122,11 @@ def test_browser_observes_and_never_mutates(local_data,monkeypatch,site,browser_
     asyncio.run(b.execute());r.finished=now();r.state='Completed controlled browser fixture';r.save();generate_reports(r.result(),r.path)
     assert Fixture.writes==0
     assert any(c['status']=='Failed' and c['title']=='Server error response' for c in r.checks)
+<<<<<<< HEAD
     assert any(c['category']=='Responsive' and c['status']=='Failed' and c['confidence'].startswith('Confirmed') for c in r.checks)
+=======
+    assert any(c['category']=='Responsive' and c['status']=='Needs Review' for c in r.checks)
+>>>>>>> origin/main
     assert any(c['category']=='Validation' and c['status']=='Passed' for c in r.checks)
     assert any(c['status']=='Blocked' and 'Request blocked' in c['title'] for c in r.checks)
     assert list((r.path/'evidence').glob('*.png'))

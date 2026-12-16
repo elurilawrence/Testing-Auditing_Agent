@@ -326,8 +326,11 @@ class AuthController:
         await self.outcome('otp' if otp else 'credentials')
     async def show_browser(self):
         try:
+<<<<<<< HEAD
             from browser_visibility import set_window
             await set_window(self.page,'normal')
+=======
+>>>>>>> origin/main
             await self.page.bring_to_front()
             if __import__('os').name=='nt':
                 # Foreground only windows owned by this worker's browser process tree.
@@ -349,7 +352,11 @@ class AuthController:
 
     async def execute(self):
         self.audit.auth=True;self.audit.auth_urls.add(self.page.url)
+<<<<<<< HEAD
         if self.run.config.get('show_browser',False):await self.show_browser()
+=======
+        await self.show_browser()
+>>>>>>> origin/main
         try:self.audit.auth_urls.update(await self.page.locator('form').evaluate_all('(forms)=>forms.map(f=>f.action).filter(Boolean)'))
         except Exception:pass
         self.run.progress('Authentication','Waiting for the current sign-in step; other Chrome windows have a separate session',30)

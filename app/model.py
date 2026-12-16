@@ -3,7 +3,11 @@ from __future__ import annotations
 import dataclasses, datetime as dt, hashlib, json, os, re, threading, urllib.parse
 from pathlib import Path
 
+<<<<<<< HEAD
 VERSION = '2.0.0'
+=======
+VERSION = '1.8.4'
+>>>>>>> origin/main
 STATUSES = ('Passed', 'Failed', 'Needs Review', 'Skipped', 'Blocked')
 SENSITIVE = re.compile(r'password|passwd|secret|token|authorization|cookie|api.?key|otp|credential', re.I)
 
@@ -65,17 +69,24 @@ class Check:
     quality_ids: list = dataclasses.field(default_factory=list)
     page_url: str = ''
     steps_to_reproduce: str = ''
+<<<<<<< HEAD
     layer: str = ''
     issue_key: str = ''
     request_id: str = ''
     test_case: dict = dataclasses.field(default_factory=dict)
     regression_status: str = ''
+=======
+>>>>>>> origin/main
     timestamp: str = dataclasses.field(default_factory=now)
 
 class Run:
     def __init__(self, config, emit=None):
+<<<<<<< HEAD
         self.config=dict(config)
         if os.environ.get("AUDITPILOT_TEST_ROLE"):self.config.setdefault("test_role",os.environ["AUDITPILOT_TEST_ROLE"])
+=======
+        self.config=config
+>>>>>>> origin/main
         self.id=dt.datetime.now().strftime('%Y%m%d_%H%M%S')+'_'+os.urandom(3).hex()
         self.path=data_root()/'runs'/self.id
         self.path.mkdir(parents=True,exist_ok=True)
@@ -83,7 +94,11 @@ class Run:
         self.emit=emit or (lambda event:None)
         self.checks=[]; self.requests=[]; self.pages=[]; self.log=[]
         self.stack=[]; self.modules=[]; self.routes=[]; self.documents=[]; self.packages=[]
+<<<<<<< HEAD
         self.coverage={}; self.api_results=[];self.network_blocks=[];self.current_module='';self.current_page_id='';self.current_steps=[];self.current_viewport={}
+=======
+        self.coverage={}; self.api_results=[];self.network_blocks=[];self.current_module='';self.current_page_id=''
+>>>>>>> origin/main
         self.started=now(); self.finished=None; self.cancel=threading.Event()
         self.discovery={'files':0,'truncated':False,'source_available':False,'api_candidates':0}
         self.tool_versions={}; self.resources=[]
@@ -101,14 +116,19 @@ class Run:
         kw.setdefault('module_name',self.current_module);kw.setdefault('page_id',self.current_page_id)
         with self._lock:
             check=Check(f'TC-{len(self.checks)+1:05d}',category,str(module),title,str(expected),str(actual),status,**kw)
+<<<<<<< HEAD
             d=redact(dataclasses.asdict(check))
             from casebook import observation_case,layer_for
             if not d.get('test_case'):d['test_case']=redact(observation_case(d,self))
             d['layer']=layer_for(d);self.checks.append(d)
+=======
+            d=redact(dataclasses.asdict(check)); self.checks.append(d)
+>>>>>>> origin/main
             with (self.path/'checks.jsonl').open('a',encoding='utf-8') as f:f.write(json.dumps(d,ensure_ascii=False)+'\n')
         self.event('check',check=d)
         if self.quality:self.quality.observe_check(d)
         return d
+<<<<<<< HEAD
     def update_check(self,ident,**values):
         with self._lock:
             check=next((c for c in self.checks if c['id']==ident),None)
@@ -116,6 +136,8 @@ class Run:
             check.update(redact(values))
             with (self.path/'checks.jsonl').open('a',encoding='utf-8') as f:f.write(json.dumps(check,ensure_ascii=False)+'\n')
         self.event('check_updated',check=check)
+=======
+>>>>>>> origin/main
     def summary(self):
         return {s:sum(c['status']==s for c in self.checks) for s in STATUSES}
     def result(self):
@@ -125,9 +147,15 @@ class Run:
             'summary':self.summary(),'quality_checks':self.quality_results,'quality_summary':__import__('quality').summary(self.quality_results),'stack':self.stack,'modules':self.modules,'routes':self.routes,
             'discovery':self.discovery,'tool_versions':self.tool_versions,
             'checks':self.checks,'requests':self.requests,'pages':self.pages,'coverage':self.coverage,'api_results':self.api_results,'network_blocks':self.network_blocks,'resources':self.resources,
+<<<<<<< HEAD
             'policies':{'mode':'Observation by default; bounded generated GET/HEAD, discovery/exposure checks and a small read-load probe only with owner authorization plus target declaration. Document-defined CRUD is restricted to explicitly declared disposable test collections; other writes remain blocked.',
                 'post_read_classification':'Endpoint/body heuristics infer intent; they do not prove server-side behavior',
                 'zap_scope':'Offline sanitized same-origin headers only; no bodies, cookies or request replay','no_claim_of_complete_coverage':True,'screenshots':'Form inputs masked; screenshots may contain displayed application data'},
+=======
+            'policies':{'mode':'Observation by default; bounded generated GET/HEAD, discovery/exposure checks and a small read-load probe only with owner authorization plus target declaration. Writes remain blocked.',
+                'post_read_classification':'Endpoint/body heuristics infer intent; they do not prove server-side behavior',
+                'no_claim_of_complete_coverage':True,'screenshots':'Form inputs masked; screenshots may contain displayed application data'},
+>>>>>>> origin/main
             'tool_runs':self.tool_runs,'active_policy':self.active_policy,'generated_api':self.generated_api,'load_probe':self.load_probe,'lighthouse':self.lighthouse,'visual_snapshots':self.visual_snapshots,'consolidated_findings':self.consolidated_findings,'logs':self.log})
     def save(self): atomic_json(self.path/'results.json',self.result())
 

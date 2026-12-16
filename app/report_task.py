@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 """Direct, streaming issues PDF generation and saved-result recovery.
 The public build_bounded name/timeout parameter remain for caller compatibility.
 No subprocess or hard 90-second report timer is used by this path.
@@ -6,6 +7,13 @@ from pathlib import Path
 import json,sys,time
 
 REPORT_TIMEOUT=None
+=======
+"""Bounded report generation and independent emergency PDF renderer."""
+from pathlib import Path
+import json, subprocess, sys, time
+
+REPORT_TIMEOUT=90
+>>>>>>> origin/main
 
 def valid_pdf(path):
     try:
@@ -15,6 +23,7 @@ def valid_pdf(path):
             return b'%%EOF' in f.read()
     except OSError:return False
 
+<<<<<<< HEAD
 def report_is_current(path):
     """Legacy PDFs can still be downloaded if their source results are unavailable."""
     path=Path(path)
@@ -53,6 +62,37 @@ def build_bounded(folder,timeout=REPORT_TIMEOUT):
         try:(folder/name).unlink(missing_ok=True)
         except OSError:pass
     return path
+=======
+def build_bounded(folder,timeout=REPORT_TIMEOUT):
+    folder=Path(folder).resolve();path=folder/'AuditPilot_Report.pdf'
+    interpreter=Path(sys.executable)
+    if interpreter.name.lower()=='pythonw.exe' and interpreter.with_name('python.exe').is_file():interpreter=interpreter.with_name('python.exe')
+    started=time.monotonic();errors=[]
+    for fallback in (False,True):
+        remaining=timeout-(time.monotonic()-started)
+        if remaining<=0:break
+        budget=remaining if fallback else min(remaining,timeout*0.72)
+        command=[str(interpreter),'-u',str(Path(__file__).resolve())]+(['--fallback'] if fallback else [])+[str(folder)]
+        try:
+            subprocess.run(command,check=True,timeout=budget,capture_output=True,text=True,encoding='utf-8',errors='replace',cwd=str(Path(__file__).resolve().parent),creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            if not valid_pdf(path):raise RuntimeError('PDF worker did not publish a complete report.')
+            if fallback:
+                try:(folder/'report-recovery.txt').write_text('Primary renderer failed; independent text PDF generated successfully. Original results retained.\n',encoding='utf-8')
+                except OSError:pass
+            return path
+        except subprocess.TimeoutExpired:errors.append('renderer timed out')
+        except subprocess.CalledProcessError as e:errors.append((e.stderr or e.stdout or 'PDF worker exited unsuccessfully').strip()[-600:])
+        except (OSError,RuntimeError) as e:errors.append(str(e)[:400])
+        finally:
+            for p in folder.glob('.report-*.pdf'):
+                try:p.unlink()
+                except OSError:pass
+    diagnostic='; '.join(errors)[-1200:]
+    try:(folder/'report-error.txt').write_text(diagnostic,encoding='utf-8')
+    except OSError:pass
+    if errors and all(e=='renderer timed out' for e in errors):raise TimeoutError(f'PDF generation exceeded its {timeout:g}-second budget. Saved results can be recovered without retesting.')
+    raise RuntimeError('PDF generation failed. Saved results can be recovered without retesting. '+diagnostic)
+>>>>>>> origin/main
 
 def read_results(folder):
     """Merge saved checks with the append-only journal, including late checks."""
@@ -75,6 +115,7 @@ def read_results(folder):
     if not saved:result.update(application='Recovered assessment',state='Recovered - partial coverage')
     result['checks']=list(rows.values());return result
 
+<<<<<<< HEAD
 def latest_run():
     from model import data_root
     root=data_root()/'runs'
@@ -89,5 +130,17 @@ def main():
     elif len(args)==1 and not args[0].startswith('--'):folder=Path(args[0]).resolve()
     else:raise SystemExit('Usage: python app/report_task.py --recover RUN_FOLDER | --recover-latest')
     print(build_bounded(folder))
+=======
+def main():
+    folder=Path(sys.argv[-1]).resolve()
+    if len(sys.argv)>2 and sys.argv[1]=='--recover':
+        print(build_bounded(folder))
+    elif len(sys.argv)>2 and sys.argv[1]=='--fallback':
+        from fallback_pdf import generate
+        generate(read_results(folder),folder)
+    else:
+        from reports import generate_pdf
+        generate_pdf(read_results(folder),folder)
+>>>>>>> origin/main
 
 if __name__=='__main__':main()

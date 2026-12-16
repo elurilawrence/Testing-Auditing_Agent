@@ -1,6 +1,10 @@
 # Developer rebuild
 
+<<<<<<< HEAD
 This version 2.0.0 delivery is the VS Code source edition. Start it using README.md. These instructions are for developers creating a separate Windows EXE; the ZIP does not include an updated EXE.
+=======
+This version 1.7 delivery is the VS Code source edition. Start it using README.md. These instructions are for developers creating a separate Windows EXE; the ZIP does not include an updated EXE.
+>>>>>>> origin/main
 
 The earlier Windows x64 release was cross-built on Linux x64 using Python 3.12+, pip, packaging and the upstream Go toolchain. Its historical dependency build metadata is retained in BUILD_MANIFEST.json. The embedded Windows Python interpreter and Windows wheel packages are assembled without executing them on Linux. Update release version metadata and validate a new build before distribution.
 
@@ -17,5 +21,8 @@ The Windows EXE is unsigned. Production distribution needs a release/signing/upd
 
 
 For a build containing the advanced adapters, materialize the pinned Windows tool assets in resources/advanced-tools.json under tools/, install the frozen runtime/package-lock.json with lifecycle scripts disabled, and include runtime/node_modules plus the managed tools/node Windows runtime. On Windows setup_advanced.py performs this step. The Linux historical bootstrap alone does not provision those optional advanced components. The builder now copies the runtime JavaScript/Node package tree as well as web/resources into the extracted payload. A source ZIP contains these manifests/scripts but omits node_modules and native binaries. Verify the resulting EXE on Windows; this source update does not contain a newly built EXE.
+<<<<<<< HEAD
 
 The build requirements now include the source pins, optional desktop runtime and requirements-db.txt for SELECT-only MySQL verification. Configure credentials outside the payload. Validate actual Windows browser interaction and MySQL credentials before release.
+=======
+>>>>>>> origin/main

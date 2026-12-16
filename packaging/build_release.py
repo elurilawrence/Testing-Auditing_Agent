@@ -36,7 +36,11 @@ def build():
     shutil.copytree(ROOT/'tools',BUILD/'tools',dirs_exist_ok=True)
     extract_zip(V/'chromium-current.zip',BUILD/'browsers')
     # Keep ZAP core and only the passive-scanning dependencies; no webdriver payloads.
+<<<<<<< HEAD
     keep={'network','commonlib','database','pscan','pscanrules','alertFilters','callhome','exim'}
+=======
+    keep={'network','commonlib','database','pscan','pscanrules','alertFilters','callhome'}
+>>>>>>> origin/main
     def zapfile(name):
         if '/plugin/' not in name:return True
         stem=name.rsplit('/',1)[-1].split('-')[0]
@@ -48,7 +52,11 @@ def build():
     models=BUILD/'models';models.mkdir(exist_ok=True)
     shutil.copy2(V/'qwen-coder-0.5b-q4.gguf',models/'qwen2.5-coder-0.5b-instruct-q4_k_m.gguf')
     notices=BUILD/'licenses';notices.mkdir(exist_ok=True)
+<<<<<<< HEAD
     for name in ['LICENSE.txt','THIRD_PARTY_NOTICES.md','README.md','FEATURE_MATRIX.md','RECOVER_REPORT.cmd','UPDATE_v2.0.0.md']:
+=======
+    for name in ['LICENSE.txt','THIRD_PARTY_NOTICES.md','README.md','FEATURE_MATRIX.md','RECOVER_REPORT.cmd','UPDATE_v1.8.4.md']:
+>>>>>>> origin/main
         if (ROOT/name).exists():shutil.copy2(ROOT/name,BUILD/name)
     for name in ['LICENSE','AUTHORS','CONTRIBUTORS']:
         if (V/'go'/name).exists():shutil.copy2(V/'go'/name,notices/('Go_'+name+'.txt'))
@@ -56,13 +64,21 @@ def build():
         if (V/name).exists():shutil.copy2(V/name,notices/name)
     for p in BUILD.rglob('__pycache__'):shutil.rmtree(p,ignore_errors=True)
     # Tests and source for the launcher are supplied in the separate source archive.
+<<<<<<< HEAD
     (BUILD/'BUILD_MANIFEST.json').write_text(json.dumps({'version':'2.0.0','python':'3.12.10','packages':manifest,'tool_release_assets':{name:json.loads((V/name).read_text()).get('tag_name') for name in ['zaproxy-release.json','temurin17-binaries-release.json','gitleaks-release.json','llama-binaries.json']}},indent=2))
+=======
+    (BUILD/'BUILD_MANIFEST.json').write_text(json.dumps({'version':'1.8.4','python':'3.12.10','packages':manifest,'tool_release_assets':{name:json.loads((V/name).read_text()).get('tag_name') for name in ['zaproxy-release.json','temurin17-binaries-release.json','gitleaks-release.json','llama-binaries.json']}},indent=2))
+>>>>>>> origin/main
     payload=ROOT/'packaging'/'payload.zip'
     print('Compressing standalone payload',flush=True)
     with zipfile.ZipFile(payload,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for p in sorted(BUILD.rglob('*')):
             if p.is_file():z.write(p,p.relative_to(BUILD).as_posix())
+<<<<<<< HEAD
     buildid='2.0.0-'+hashlib.sha256(payload.read_bytes()).hexdigest()[:12]
+=======
+    buildid='1.8.4-'+hashlib.sha256(payload.read_bytes()).hexdigest()[:12]
+>>>>>>> origin/main
     env={**os.environ,'GOOS':'windows','GOARCH':'amd64','CGO_ENABLED':'0','GOTOOLCHAIN':'local','GOCACHE':str(V/'go-cache')}
     exe=RELEASE/'AuditPilot.exe'
     command=[str(V/'go'/'bin'/'go'),'build','-trimpath','-ldflags',f'-s -w -H windowsgui -X main.buildID={buildid}','-o',str(exe),str(ROOT/'packaging'/'launcher_windows.go')]

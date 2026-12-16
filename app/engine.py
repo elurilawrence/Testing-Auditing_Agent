@@ -42,28 +42,44 @@ class Engine:
             run.discovery['reference_cases']=extract_cases(brief_path)
             run.discovery['testing_document']=brief
             atomic_json(run.path/'reference-cases.json',run.discovery['reference_cases'])
+<<<<<<< HEAD
             from document_flow import analyze_document,public_plan
             run.document_plan=analyze_document(brief_path,brief_text,run.discovery['reference_cases'])
             run.discovery['document_plan']=public_plan(run.document_plan)
             atomic_json(run.path/'document-plan.json',run.discovery['document_plan'])
+=======
+>>>>>>> origin/main
             run.progress('Document analysis',f"Read testing document: {len(brief['sections'])} sections; unsupported business requirements remain explicitly untested",3)
             run.add('Document analysis','Testing document','Testing guide text read','Uploaded or built-in testing guide is decoded',f"{len(brief['sections'])} sections indexed. Reading the guide is not execution of its requested tests.",'Passed')
             if run.config.get('archive_gaps'):run.discovery['archive_gaps']=run.config['archive_gaps']
             inspect_source(run);run.save();make_plan(run)
             if run.config.get('url') and not run.cancel.is_set():
                 from browser import BrowserAudit
+<<<<<<< HEAD
                 run.event('browser_status',status='Preparing',message='Preparing the testing session. Use View testing flow to open its window. Browser traffic goes directly to the application.')
                 transport(run)
                 from passive_capture import PassiveCapture
                 capture=PassiveCapture(run.config['url'])
                 run.save()
                 try:asyncio.run(BrowserAudit(run,self.commands,passive_capture=capture).execute())
+=======
+                run.event('browser_status',status='Preparing',message='Preparing visible testing Chrome. Passive proxy startup, when installed, may take up to 40 seconds.')
+                transport(run)
+                proxy=None
+                if not run.config.get('skip_external_workers'):proxy=zap.start()
+                run.save()
+                try:asyncio.run(BrowserAudit(run,self.commands,proxy).execute())
+>>>>>>> origin/main
                 except Exception as e:
                     message=f'{type(e).__name__}: {str(e)[:800]}'
                     run.event('browser_status',status='Failed',message=message)
                     run.add('Browser','Runtime','Browser execution','Testing Chrome launches before runtime checks',message,'Blocked',remediation='If no browser was found, run: python -m playwright install chromium. Check the Browser status panel before retrying.')
+<<<<<<< HEAD
                 if not run.config.get('skip_external_workers') and not run.cancel.is_set() and capture.entries:
                     if zap.start() and zap.import_capture(capture):zap.collect()
+=======
+                zap.collect()
+>>>>>>> origin/main
             elif not run.config.get('url'):
                 run.event('browser_status',status='Not requested',message='No website/dashboard URL was supplied. Source-only analysis does not open Chrome or execute page/API checks.')
                 run.add('Browser','Runtime','Runtime testing availability','Running application URL is available','Source-only analysis ran. The project was not executed, installed, imported or automatically deployed.','Blocked')
@@ -76,7 +92,11 @@ class Engine:
                 inspect_sqlite(run)
                 if run.packages and not run.config.get('offline'):dependencies(run)
                 elif run.packages:run.add('Dependencies','OSV','Online advisory feed','A current advisory database is available','Offline execution requested; dependency advisories were not queried.','Blocked')
+<<<<<<< HEAD
             if (run.config.get('include_ai_suggestions',False) or __import__('os').environ.get('AUDITPILOT_OLLAMA_MODEL')) and not run.cancel.is_set() and not run.config.get('skip_external_workers'):
+=======
+            if run.config.get('include_ai_suggestions',False) and not run.cancel.is_set() and not run.config.get('skip_external_workers'):
+>>>>>>> origin/main
                 from intelligence import analyze
                 analyze(run)
             blocked_capabilities(run)
@@ -89,10 +109,13 @@ class Engine:
             run.add('Execution','Engine','Run completion','Available scan stages complete',f'{type(e).__name__}: {str(e)[:500]}','Blocked')
         finally:
             self.finished.set();run.finished=now()
+<<<<<<< HEAD
             try:
                 from regression import compare
                 compare(run)
             except Exception as exc:run.progress('Regression','Comparison unavailable: '+type(exc).__name__,None)
+=======
+>>>>>>> origin/main
             files=[];report_error=''
             run.progress('Reporting','Testing finished. Saving results and preparing the PDF report.',94)
             try:

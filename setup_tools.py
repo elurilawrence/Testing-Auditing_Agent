@@ -67,6 +67,7 @@ def install(name,url,target,strip=0,select=None):
         raise ValueError('Archive is corrupt; its cache was removed. Re-run setup.')
     marker.parent.mkdir(exist_ok=True);marker.write_text(digest(file))
 
+<<<<<<< HEAD
 def install_passive_import():
     """Add the offline HAR importer to an existing ZAP installation, reusing verified cache."""
     if list((ROOT/'tools/zap').glob('**/plugin/exim-*.zap')):
@@ -81,6 +82,10 @@ def main():
     if os.name!='nt':raise SystemExit('This components installer targets Windows x64. On Linux/macOS use: python -m playwright install chromium; Windows-only scanner/model components will be reported Blocked.')
     if '--zap-passive-import' in sys.argv:
         install_passive_import();return
+=======
+def main():
+    if os.name!='nt':raise SystemExit('This components installer targets Windows x64. On Linux/macOS use: python -m playwright install chromium; Windows-only scanner/model components will be reported Blocked.')
+>>>>>>> origin/main
     if sys.maxsize<=2**32:raise SystemExit('Use 64-bit Python 3.12.')
     try:
         import playwright
@@ -89,7 +94,11 @@ def main():
     except ImportError:raise SystemExit('First install dependencies: python -m pip install -r requirements.txt')
     print('AuditPilot first-time Windows components setup. Internet and about 4 GB free disk space are required.',flush=True)
     print('Existing downloads are reused. No target application is scanned during setup.',flush=True)
+<<<<<<< HEAD
     keep={'network','commonlib','database','pscan','pscanrules','alertFilters','callhome','exim'}
+=======
+    keep={'network','commonlib','database','pscan','pscanrules','alertFilters','callhome'}
+>>>>>>> origin/main
     def zap_member(name):return '/plugin/' not in name or name.rsplit('/',1)[-1].split('-')[0] in keep
     tasks=[
         ('browser.zip',f"https://storage.googleapis.com/chrome-for-testing-public/{browser['browserVersion']}/win64/chrome-win64.zip",ROOT/'browsers',0,None),

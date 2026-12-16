@@ -23,5 +23,8 @@ aside nav{gap:9px}aside nav button{text-align:left;background:transparent;color:
 #reports a.primary{background:#7257ee;color:#fff;font-size:13px;font-weight:650;padding:12px 20px;border-color:#7257ee;text-decoration:none;white-space:nowrap}#reports a.primary:hover{background:#6047d7}
 
 .document-drop{display:grid;gap:5px;min-width:0;padding:12px;border:1.5px dashed #b6acd9;border-radius:10px;background:#faf9ff;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}.document-drop .drop-title{font-weight:650;color:#5240a0}.document-drop .drop-subtitle{font-size:11px;color:#748099;overflow-wrap:anywhere}.document-drop input[type=file]{background:white;padding:6px;cursor:pointer;max-width:100%}.document-drop.drag-active{background:#eee8ff;border-color:#7257ee;outline:2px solid #e2d9ff}.document-drop.drop-disabled{opacity:.65;cursor:not-allowed}.document-label{min-width:0}
+<<<<<<< HEAD
 
 .case-evidence{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f8fb;padding:10px;border-radius:6px}#workflow-execution details{padding:12px;border-bottom:1px solid #e3e8ef}#workflow-execution summary{cursor:pointer;font-weight:600}
+=======
+>>>>>>> origin/main

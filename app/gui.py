@@ -86,18 +86,30 @@ class Window(QMainWindow):
         self.tabs=QTabWidget();ml.addWidget(self.tabs,1)
         results=QWidget();rl=QVBoxLayout(results);rl.setContentsMargins(10,10,10,10)
         filt=QHBoxLayout();self.search=QLineEdit();self.search.setPlaceholderText('Search results, modules, endpoints…');self.search.textChanged.connect(self.filter_rows);filt.addWidget(self.search,1)
+<<<<<<< HEAD
         self.status_filter=QComboBox();self.status_filter.addItems(['All outcomes']+list(STATUSES));self.status_filter.setCurrentText('Failed');self.status_filter.currentTextChanged.connect(self.filter_rows);filt.addWidget(self.status_filter);rl.addLayout(filt)
+=======
+        self.status_filter=QComboBox();self.status_filter.addItems(['All outcomes']+list(STATUSES));self.status_filter.currentTextChanged.connect(self.filter_rows);filt.addWidget(self.status_filter);rl.addLayout(filt)
+>>>>>>> origin/main
         split=QSplitter(Qt.Vertical)
         self.table=QTableWidget(0,5);self.table.setHorizontalHeaderLabels(['ID / Outcome','Category','Module / Endpoint','Check','Severity'])
         self.table.setSelectionBehavior(QTableWidget.SelectRows);self.table.setEditTriggers(QTableWidget.NoEditTriggers);self.table.setAlternatingRowColors(True);self.table.verticalHeader().hide()
         self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeToContents);self.table.horizontalHeader().setSectionResizeMode(1,QHeaderView.ResizeToContents);self.table.horizontalHeader().setSectionResizeMode(2,QHeaderView.Stretch);self.table.horizontalHeader().setSectionResizeMode(3,QHeaderView.Stretch);self.table.horizontalHeader().setSectionResizeMode(4,QHeaderView.ResizeToContents)
         self.table.itemSelectionChanged.connect(self.details);split.addWidget(self.table)
+<<<<<<< HEAD
         self.detail=QTextBrowser();self.detail.setOpenExternalLinks(False);self.detail.anchorClicked.connect(lambda u:self.open_evidence(u.toString()));self.detail.setHtml('<p style="color:#8792a6">Select a check to inspect expected behavior, evidence.</p>');split.addWidget(self.detail);split.setSizes([300,135]);rl.addWidget(split);self.tabs.addTab(results,'Test results')
+=======
+        self.detail=QTextBrowser();self.detail.setOpenExternalLinks(False);self.detail.anchorClicked.connect(lambda u:self.open_evidence(u.toString()));self.detail.setHtml('<p style="color:#8792a6">Select a check to inspect expected behavior, evidence and recommendations.</p>');split.addWidget(self.detail);split.setSizes([300,135]);rl.addWidget(split);self.tabs.addTab(results,'Test results')
+>>>>>>> origin/main
         from quality import initial_rows
         self.quality_rows=initial_rows()
         fixed=QWidget();layout=QVBoxLayout(fixed);self.quality_note=QLabel();self.quality_note.setWordWrap(True);layout.addWidget(self.quality_note)
         self.quality_table=QTableWidget(0,5);self.quality_table.setHorizontalHeaderLabels(['Original checkpoint','Execution','Result','Scope / reason','Evidence'])
+<<<<<<< HEAD
         self.quality_table.setEditTriggers(QTableWidget.NoEditTriggers);self.quality_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch);layout.addWidget(self.quality_table);self.tabs.addTab(fixed,'Quality checks (28)');self.render_quality()
+=======
+        self.quality_table.setEditTriggers(QTableWidget.NoEditTriggers);self.quality_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch);layout.addWidget(self.quality_table);self.tabs.addTab(fixed,'Fixed quality checks (103)');self.render_quality()
+>>>>>>> origin/main
         self.logs=QTextBrowser();self.tabs.addTab(self.logs,'Execution log')
         coverage=QTextBrowser();coverage.setHtml('''<h2>What this build covers</h2><p>Automatic bounded source inventory; framework and route candidates; resolved dependency advisory matching; Bandit and secret-pattern review; declared form-constraint checks; browser errors and API traffic; responsive viewport and CSS-boundary screenshots; axe accessibility; passive ZAP analysis; SQLite integrity; optional local AI suggestions; failed-only PDF report.</p><h3>Coverage limits</h3><p>Chromium desktop only. Viewport resizing does not certify real mobile devices. 250 discovered pages/states and a 45-minute browser exploration budget. Classified ordinary page POST reads and interactive login can run. Unknown/write POST and PUT/PATCH/DELETE are blocked. Classification infers intent, not server behavior. Login inside the testing browser; other Chrome windows have a separate session.</p><p>Active exploitation, production load/stress, mutating CRUD, transaction workflows, cross-role checks, remote database adapters, and native mobile execution are not implemented. These appear as Blocked, never Passed. Source patterns and AI hypotheses are review items, not confirmed vulnerabilities.</p><h3>Privacy</h3><p>Processing is local. Dependency identifiers and versions may be sent to OSV's public advisory service. API response bodies are not saved. Screenshots mask form inputs but may include application text, table values and personal information. Review reports before sharing. Sessions are not persisted.</p><h3>Local AI</h3><p>A compact Qwen2.5-Coder 0.5B quantized model and CPU inference runtime are included. Analysis quality is limited. Model suggestions never execute arbitrary code or decide test verdicts. Larger compatible GGUF files in the local models folder take priority.</p><h3>Recovery</h3><p>Every check is appended to a local journal. Stop saves partial reports when the worker is responsive. If Windows or the worker crashes, open the run folder and use Recover journal in the app.</p>''');self.tabs.addTab(coverage,'Coverage & privacy')
         bottom=QHBoxLayout();self.location=QLabel('Reports are generated automatically after each run.');self.location.setObjectName('muted');bottom.addWidget(self.location,1)
@@ -190,7 +202,11 @@ class Window(QMainWindow):
         row=self.table.currentRow()
         if row<0 or row>=len(self.checks):return
         c=self.checks[row];content=f"<h3>{html.escape(c['id']+' · '+c['title'])}</h3>"
+<<<<<<< HEAD
         for label,key in [('Outcome','status'),('Expected','expected'),('Actual','actual'),('Expected-result source','expectation_source'),('Confidence','confidence')]:
+=======
+        for label,key in [('Outcome','status'),('Expected','expected'),('Actual','actual'),('Expected-result source','expectation_source'),('Confidence','confidence'),('Recommended action','remediation')]:
+>>>>>>> origin/main
             if c[key]:content+='<p><b>'+label+':</b> '+html.escape(str(c[key]))+'</p>'
         for e in c['evidence']:
             if e.startswith('evidence/'):content+='<p><a href="'+html.escape(e)+'">Open screenshot: '+html.escape(e)+'</a></p>'

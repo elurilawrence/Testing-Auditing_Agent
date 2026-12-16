@@ -16,11 +16,22 @@ build/
 release/
 packaging/payload.zip
 *.pyc
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> origin/main
 
 /tools/node/
 /tools/nuclei/
 /tools/opengrep/
+<<<<<<< HEAD
 
 # Local DB verification credentials
 *.private.json
 .auditpilot-db.json
+=======
+=======
+>>>>>>> 030756a (first commit)
+
+/tools/**/*.exe
+>>>>>>> origin/main

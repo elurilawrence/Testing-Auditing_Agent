@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "version": "2.0",
   "source_file": "Quality Check Report.xlsx",
   "source_sha256": "ef5b6bcd4b42346a9d37c4cb9f49c2b781c598aba9add927edf229155c832aaf",
@@ -259,3 +260,940 @@
     }
   ]
 }
+=======
+  "version": "1.0",
+  "source_file": "Quality_Checks.xlsx",
+  "source_sha256": "503f72cc04614d9b1ef052c0bfcd9d4fa2cae62d4dc546d42e5efc98154147c7",
+  "count": 103,
+  "items": [
+    {
+      "id": "QC-001",
+      "number": 1,
+      "title": "remove consoles every where",
+      "category": "source",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B2",
+      "prerequisite": "Requires accessible source/dependency evidence; bounded source inspection does not establish complete semantic correctness."
+    },
+    {
+      "id": "QC-002",
+      "number": 2,
+      "title": "excel download display properly",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B3",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-003",
+      "number": 3,
+      "title": "Directory listing (.html) to be displayed",
+      "category": "policy",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B4",
+      "prerequisite": "Original wording requires a product/security policy decision. Record observations and review; do not enforce browser-inspection blocking, blanket HTTP-method replacement or universal error redirects."
+    },
+    {
+      "id": "QC-004",
+      "number": 4,
+      "title": "Remove inspect right click",
+      "category": "policy",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B5",
+      "prerequisite": "Original wording requires a product/security policy decision. Record observations and review; do not enforce browser-inspection blocking, blanket HTTP-method replacement or universal error redirects."
+    },
+    {
+      "id": "QC-005",
+      "number": 5,
+      "title": "Proper server side validation mechanism that is intended to protect the server.",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B6",
+      "prerequisite": "Requires server/contract/role/validation fixtures for full verification. Passive/static evidence can be attached; no exploitation, OTP brute force/flooding, write/delete or upload attack is performed."
+    },
+    {
+      "id": "QC-006",
+      "number": 6,
+      "title": "login into same account at the same time from different browsers.",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B7",
+      "prerequisite": "Requires two approved test sessions and the intended concurrent-session policy; other personal Chrome sessions are never imported."
+    },
+    {
+      "id": "QC-007",
+      "number": 7,
+      "title": "Port misconfiguration (Application is being hosted on HTTP and HTTPS)(.ht access)",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B8",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-008",
+      "number": 8,
+      "title": "Sensitive Information Disclosure (Mask Aadhaar numbers and display only last 4 digits.)",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B9",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-009",
+      "number": 9,
+      "title": "OTP Bypass  (logged into the application with wrong OTP.)",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B10",
+      "prerequisite": "Requires an isolated OTP bypass fixture and server-side verification evidence; no guessed codes or bypass payloads are sent."
+    },
+    {
+      "id": "QC-010",
+      "number": 10,
+      "title": "Unrestricted File Upload check",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B11",
+      "prerequisite": "Requires server/contract/role/validation fixtures for full verification. Passive/static evidence can be attached; no exploitation, OTP brute force/flooding, write/delete or upload attack is performed."
+    },
+    {
+      "id": "QC-011",
+      "number": 11,
+      "title": "Unauthenticated user to access the pages (proper permission to access application/website/dashboard)",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B12",
+      "prerequisite": "Requires approved anonymous and signed-in role fixtures with expected access rules; observing a login page is not an authorization test."
+    },
+    {
+      "id": "QC-012",
+      "number": 12,
+      "title": "Dynamic Cart",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B13",
+      "prerequisite": "Requires application-specific expected behavior, approved fixtures and/or server/integration logs. Safe observations will be attached when available; no live transactions, message delivery or schedule execution is triggered."
+    },
+    {
+      "id": "QC-013",
+      "number": 13,
+      "title": "Automate Mail @ 11 PM Every day",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B14",
+      "prerequisite": "Requires scheduler configuration, IST timezone, delivery sandbox and 23:00 execution logs; no daily job or email is created by this auditor."
+    },
+    {
+      "id": "QC-014",
+      "number": 14,
+      "title": "IST Time Zone",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B15",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-015",
+      "number": 15,
+      "title": "Razor Pay Call-backs",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B16",
+      "prerequisite": "Requires Razorpay sandbox callbacks, signature verification expectations and payment test records; no payment or webhook is triggered."
+    },
+    {
+      "id": "QC-016",
+      "number": 16,
+      "title": "Cart Should be stored in separate table",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B17",
+      "prerequisite": "Requires the cart database schema and approved test records; a cart label cannot prove separate-table storage."
+    },
+    {
+      "id": "QC-017",
+      "number": 17,
+      "title": "Cart count should be updated when action is done",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B18",
+      "prerequisite": "Requires expected cart counts and approved add/remove fixtures; live carts are not modified."
+    },
+    {
+      "id": "QC-018",
+      "number": 18,
+      "title": "Cart Count Issues",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B19",
+      "prerequisite": "Requires cart-count fixtures across refresh/login/device workflows; UI visibility alone does not establish correctness."
+    },
+    {
+      "id": "QC-019",
+      "number": 19,
+      "title": "Account Calculations",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B20",
+      "prerequisite": "Requires approved accounting formulas, rounding/currency rules and known expected results; calculations are not guessed."
+    },
+    {
+      "id": "QC-020",
+      "number": 20,
+      "title": "Remember Me",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B21",
+      "prerequisite": "Requires the intended remember-me lifetime plus isolated login/restart fixtures; persistence is not enabled automatically."
+    },
+    {
+      "id": "QC-021",
+      "number": 21,
+      "title": "Structure Auditing",
+      "category": "source",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B22",
+      "prerequisite": "Requires accessible source/dependency evidence; bounded source inspection does not establish complete semantic correctness."
+    },
+    {
+      "id": "QC-022",
+      "number": 22,
+      "title": "Remove unnecessery code",
+      "category": "source",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B23",
+      "prerequisite": "Requires accessible source/dependency evidence; bounded source inspection does not establish complete semantic correctness."
+    },
+    {
+      "id": "QC-023",
+      "number": 23,
+      "title": "Quality Check (Node Alerts, APIs Check, HTTP Error Handling, in Local Storage, Network & Console Remove the OTP)",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B24",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-024",
+      "number": 24,
+      "title": "Page Speed Tools",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B25",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-025",
+      "number": 25,
+      "title": "Flow Auditing",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B26",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-026",
+      "number": 26,
+      "title": "Code Auditing",
+      "category": "source",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B27",
+      "prerequisite": "Requires accessible source/dependency evidence; bounded source inspection does not establish complete semantic correctness."
+    },
+    {
+      "id": "QC-027",
+      "number": 27,
+      "title": "When data is added from dashboard, please check whether the data is displaying in both website, app and dashboard",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B28",
+      "prerequisite": "Requires approved create fixtures and access to the website, dashboard and app with shared expected records; no record is created."
+    },
+    {
+      "id": "QC-028",
+      "number": 28,
+      "title": "Sort By Option Proper Functionality",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B29",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-029",
+      "number": 29,
+      "title": "Play Store with SSL Issue",
+      "category": "native",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B30",
+      "prerequisite": "Requires a native app artifact/device, release metadata and approved mobile test environment; a website URL alone cannot verify this."
+    },
+    {
+      "id": "QC-030",
+      "number": 30,
+      "title": "Page Navigations in App and Website",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B31",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-031",
+      "number": 31,
+      "title": "Node errors and Http errors and API checks",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B32",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-032",
+      "number": 32,
+      "title": "Loading Issues",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B33",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-033",
+      "number": 33,
+      "title": "Image Size Must Be Fixed and Must Be Below 5KB (With Good Quality Display)",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B34",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-034",
+      "number": 34,
+      "title": "Excel, PDF & Print must be with proper names",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B35",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-035",
+      "number": 35,
+      "title": "Global Search / Refresh / Loading / pagination / Sort by option with proper Functionality",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B36",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-036",
+      "number": 36,
+      "title": "Display Proper alert messages in some conditions",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B37",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-037",
+      "number": 37,
+      "title": "After Editing of Any Data to Be Displayed Without Reloading/Refresh",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B38",
+      "prerequisite": "Requires a sandbox edit workflow and expected reactive updates; live records are not edited or resubmitted."
+    },
+    {
+      "id": "QC-038",
+      "number": 38,
+      "title": "OTP Login Submit Button / Otp is generating many times / Auto Login",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B39",
+      "prerequisite": "Requires the phone-request-code-submit stages and duplicate-request fixtures. User-assisted sign-in observations can be attached; no repeated send or guessed OTP is generated."
+    },
+    {
+      "id": "QC-039",
+      "number": 39,
+      "title": "Designed & Developed by Amaravathi",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B40",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-040",
+      "number": 40,
+      "title": "SMS Alert and Notification Alerts must be used in every condition",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B41",
+      "prerequisite": "Requires a notification event matrix and SMS/push sandbox delivery receipts; no notification is sent."
+    },
+    {
+      "id": "QC-041",
+      "number": 41,
+      "title": "Cache Removal",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B42",
+      "prerequisite": "Requires approved cache/expiry policy and stale-data fixtures across application versions; application caches are not cleared automatically."
+    },
+    {
+      "id": "QC-042",
+      "number": 42,
+      "title": "While we download excel of the data serial no should be displayed",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B43",
+      "prerequisite": "Requires application-specific expected behavior, approved fixtures and/or server/integration logs. Safe observations will be attached when available; no live transactions, message delivery or schedule execution is triggered."
+    },
+    {
+      "id": "QC-043",
+      "number": 43,
+      "title": "While Logout Alert Must Be Displayed (Do You Want to Logout?)",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B44",
+      "prerequisite": "Requires an isolated logout workflow and expected confirmation message; the active audit session is not logged out."
+    },
+    {
+      "id": "QC-044",
+      "number": 44,
+      "title": "SSL Redirect",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B45",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-045",
+      "number": 45,
+      "title": "Spelling Mistakes and Validations",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B46",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-046",
+      "number": 46,
+      "title": "Responsive view in Ionic App and Website",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B47",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-047",
+      "number": 47,
+      "title": "Proper Validations & All Fields Allow special char (Except Address)",
+      "category": "policy",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B48",
+      "prerequisite": "Original wording requires a product/security policy decision. Record observations and review; do not enforce browser-inspection blocking, blanket HTTP-method replacement or universal error redirects."
+    },
+    {
+      "id": "QC-048",
+      "number": 48,
+      "title": "Proper Alignment Text Should Be Left Alignment",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B49",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-049",
+      "number": 49,
+      "title": "Numbers & Icons Must Be in Center Alignment",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B50",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-050",
+      "number": 50,
+      "title": "Domain name and Project name should be same",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B51",
+      "prerequisite": "Requires the canonical project/application identity and approved domain aliases; domain wording alone cannot prove a naming defect."
+    },
+    {
+      "id": "QC-055",
+      "number": 55,
+      "title": "Mobile App Force Update",
+      "category": "native",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B52",
+      "prerequisite": "Requires a native app artifact/device, release metadata and approved mobile test environment; a website URL alone cannot verify this."
+    },
+    {
+      "id": "QC-056",
+      "number": 56,
+      "title": "compress image size",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B53",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-057",
+      "number": 57,
+      "title": "Image Size Must Be  Size also Mention",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B54",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-058",
+      "number": 58,
+      "title": "Every Image Pop up Option",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B55",
+      "prerequisite": "Requires application-specific expected behavior, approved fixtures and/or server/integration logs. Safe observations will be attached when available; no live transactions, message delivery or schedule execution is triggered."
+    },
+    {
+      "id": "QC-059",
+      "number": 59,
+      "title": "Delete Button Clicking Alert Message",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B56",
+      "prerequisite": "Requires an approved delete-confirmation fixture; no delete action is clicked."
+    },
+    {
+      "id": "QC-060",
+      "number": 60,
+      "title": "Every Dashboard Super Admin Log Option",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B57",
+      "prerequisite": "Requires an approved super-admin role and expected module/audit-log access matrix; privileges are not escalated."
+    },
+    {
+      "id": "QC-061",
+      "number": 61,
+      "title": "In Dashboard Every Module Name Add Related Icon",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B58",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-062",
+      "number": 62,
+      "title": "Messages Received  Text Whatsapp and Mail",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B59",
+      "prerequisite": "Requires WhatsApp/email sandbox templates and delivery receipts; no message is sent."
+    },
+    {
+      "id": "QC-063",
+      "number": 63,
+      "title": "In all the mobile Apps every profile updating image crop option should be available to the End users",
+      "category": "native",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B60",
+      "prerequisite": "Requires a native app artifact/device, release metadata and approved mobile test environment; a website URL alone cannot verify this."
+    },
+    {
+      "id": "QC-064",
+      "number": 64,
+      "title": "Mandatory status bar plugins in every mobile app Plugin EX: Battery Percentage Time",
+      "category": "native",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B61",
+      "prerequisite": "Requires a native app artifact/device, release metadata and approved mobile test environment; a website URL alone cannot verify this."
+    },
+    {
+      "id": "QC-065",
+      "number": 65,
+      "title": "Mobile app 4g mobiles uploading images successfully when it comes to 5g mobiles should not uploading every developer should remember this point.",
+      "category": "native",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B62",
+      "prerequisite": "Requires a native app artifact/device, release metadata and approved mobile test environment; a website URL alone cannot verify this."
+    },
+    {
+      "id": "QC-066",
+      "number": 66,
+      "title": "Improve the response time while adding and updating the Profile and Description  Allow the special characters and single quotes",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B63",
+      "prerequisite": "Requires approved profile-write fixtures and latency targets with single-quote/special-character expected values; profile updates are not submitted."
+    },
+    {
+      "id": "QC-067",
+      "number": 67,
+      "title": "Mention the Description Length ex:Number of words",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B64",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-068",
+      "number": 68,
+      "title": "Websites and Dashboards Fav Icon Add Compulosary",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B65",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-070",
+      "number": 70,
+      "title": "All  the CRM Based  Dashboards  must have mobile Responsive",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B66",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-071",
+      "number": 71,
+      "title": "SQL Injection",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B67",
+      "prerequisite": "Requires parameterized-query/data-flow evidence or an isolated injection fixture. Existing static/passive scanner findings may be linked; no SQL attack is generated."
+    },
+    {
+      "id": "QC-072",
+      "number": 72,
+      "title": "Broken Access Control",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B68",
+      "prerequisite": "Requires at least two approved roles and an expected object/route permission matrix; no ID enumeration or privilege bypass is attempted."
+    },
+    {
+      "id": "QC-073",
+      "number": 73,
+      "title": "Insecure Communication",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B69",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-074",
+      "number": 74,
+      "title": "Aadhaar is Not Encrypted in Transit",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B70",
+      "prerequisite": "Requires an approved sensitive-data transport fixture and intended encryption boundary; no Aadhaar payload is transmitted."
+    },
+    {
+      "id": "QC-075",
+      "number": 75,
+      "title": "Client side bypass   Improper server side validation",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B71",
+      "prerequisite": "Requires an isolated server-validation fixture; browser validation metadata does not prove server enforcement."
+    },
+    {
+      "id": "QC-076",
+      "number": 76,
+      "title": "Cross Origin Resource Sharing (CORS) Misconfiguration",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B72",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-077",
+      "number": 77,
+      "title": "Formula Injection",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B73",
+      "prerequisite": "Requires server/contract/role/validation fixtures for full verification. Passive/static evidence can be attached; no exploitation, OTP brute force/flooding, write/delete or upload attack is performed."
+    },
+    {
+      "id": "QC-078",
+      "number": 78,
+      "title": "Insufficient Anti-Automation",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B74",
+      "prerequisite": "Requires an agreed anti-automation policy and isolated request-budget fixture; no guessing/flooding attack is generated."
+    },
+    {
+      "id": "QC-079",
+      "number": 79,
+      "title": "OTP Bypass",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B75",
+      "prerequisite": "Requires isolated OTP verification fixtures/server evidence; observing a rejected user-entered code does not prove all bypasses are absent."
+    },
+    {
+      "id": "QC-080",
+      "number": 80,
+      "title": "Sensitive Information Disclosure",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B76",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-081",
+      "number": 81,
+      "title": "Improper OTP Implementation",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B77",
+      "prerequisite": "Requires request, delivery, verification, expiry and revocation fixtures; no automated OTP generation or guessing is performed."
+    },
+    {
+      "id": "QC-082",
+      "number": 82,
+      "title": "Using Components of known Vulnerabilities",
+      "category": "source",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B78",
+      "prerequisite": "Requires accessible source/dependency evidence; bounded source inspection does not establish complete semantic correctness."
+    },
+    {
+      "id": "QC-083",
+      "number": 83,
+      "title": "OTP Bruteforce",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B79",
+      "prerequisite": "Requires rate-limit/lockout configuration and isolated attempt-limit fixtures; no OTP brute-force is performed."
+    },
+    {
+      "id": "QC-084",
+      "number": 84,
+      "title": "OTP Reuse",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B80",
+      "prerequisite": "Requires single-use-code server evidence or an isolated replay fixture; no successful code is resubmitted."
+    },
+    {
+      "id": "QC-085",
+      "number": 85,
+      "title": "OTP Flooding",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B81",
+      "prerequisite": "Requires resend cooldown/rate-limit configuration and isolated delivery fixtures; no SMS flooding is performed."
+    },
+    {
+      "id": "QC-086",
+      "number": 86,
+      "title": "Captcha",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B82",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-087",
+      "number": 87,
+      "title": "AutoComplete",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B83",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-088",
+      "number": 88,
+      "title": "Tokens",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B84",
+      "prerequisite": "Requires token expiry, rotation, revocation and role fixtures. Storage-key/cookie observations alone do not prove lifecycle correctness."
+    },
+    {
+      "id": "QC-089",
+      "number": 89,
+      "title": "Pdf Double Dots (any file or image )",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B85",
+      "prerequisite": "Requires an upload sandbox with extension-policy fixtures; no double-extension payload is uploaded."
+    },
+    {
+      "id": "QC-090",
+      "number": 90,
+      "title": "File Content",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B86",
+      "prerequisite": "Requires an upload sandbox with MIME/content-signature expectations and fixtures; no malicious file content is uploaded."
+    },
+    {
+      "id": "QC-091",
+      "number": 91,
+      "title": "security Headers",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B87",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-092",
+      "number": 92,
+      "title": "Two requests not accepeted",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B88",
+      "prerequisite": "Requires idempotency/concurrency contracts and approved transactional fixtures; duplicate write requests are not generated."
+    },
+    {
+      "id": "QC-093",
+      "number": 93,
+      "title": "File Access",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B89",
+      "prerequisite": "Requires approved file ownership/access fixtures and expected permissions; no protected-file enumeration is attempted."
+    },
+    {
+      "id": "QC-094",
+      "number": 94,
+      "title": "Server side bypass",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B90",
+      "prerequisite": "Requires an isolated server-side bypass fixture and explicit expected validation/access rules; no bypass exploit is attempted."
+    },
+    {
+      "id": "QC-095",
+      "number": 95,
+      "title": "Otp expires",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B91",
+      "prerequisite": "Requires server expiry configuration and isolated timed-code fixtures; user-observed expiry errors can be linked without generating/replaying codes."
+    },
+    {
+      "id": "QC-096",
+      "number": 96,
+      "title": "Improper Error Handling",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B92",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-097",
+      "number": 97,
+      "title": "Sub Resource Integrity (SRI) check not implemented",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B93",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-098",
+      "number": 98,
+      "title": "Security headers are not Implemented",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B94",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-099",
+      "number": 99,
+      "title": "Port misconfiguration",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B95",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-100",
+      "number": 100,
+      "title": "Last Login Time not Implemented",
+      "category": "business",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B96",
+      "prerequisite": "Requires approved user/session fixtures and server login-history evidence; local browser time cannot prove last-login accuracy."
+    },
+    {
+      "id": "QC-101",
+      "number": 101,
+      "title": "Email addresses disclosed",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B97",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-102",
+      "number": 102,
+      "title": "Clickjacking Attack",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B98",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-103",
+      "number": 103,
+      "title": "Server side validation Every passing data",
+      "category": "server",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B99",
+      "prerequisite": "Requires server-side request schemas and negative-test fixtures for every parameter; client required/readonly flags are not a substitute."
+    },
+    {
+      "id": "QC-104",
+      "number": 104,
+      "title": "dropDown Validations",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B100",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-105",
+      "number": 105,
+      "title": "Read Only Data  Validations",
+      "category": "browser",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B101",
+      "prerequisite": "Requires accessible application pages/controls. Available safe page observations run automatically; missing access remains explicit."
+    },
+    {
+      "id": "QC-106",
+      "number": 106,
+      "title": "Unwanted Data and Api Remove",
+      "category": "source",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B102",
+      "prerequisite": "Requires semantic call-graph/API-usage review with business context; no supposedly unused data or endpoint is deleted."
+    },
+    {
+      "id": "QC-107",
+      "number": 107,
+      "title": "Get Calls all change to Post Calls",
+      "category": "policy",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B103",
+      "prerequisite": "HTTP methods must follow the operation contract. GET is appropriate for safe reads; wholesale GET-to-POST replacement is not a valid automatic rule."
+    },
+    {
+      "id": "QC-108",
+      "number": 108,
+      "title": "404 Error every page api is not respondiing redirec to 404 page",
+      "category": "policy",
+      "source_sheet": "Quality Check Points",
+      "source_cell": "B104",
+      "prerequisite": "Requires an agreed route/API error contract. API failures do not universally require a page redirect, and API 404 differs from a missing UI route."
+    }
+  ],
+  "numbering_note": "Original numbers preserved, including missing 51–54 and 69. Semantically repeated rows remain separate traceable requirements."
+}
+>>>>>>> origin/main
