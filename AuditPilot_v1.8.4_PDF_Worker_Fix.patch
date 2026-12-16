@@ -1,0 +1,282 @@
+diff --git a/app/fallback_pdf.py b/app/fallback_pdf.py
+index 952e309..652933f 100644
+--- a/app/fallback_pdf.py
++++ b/app/fallback_pdf.py
+@@ -1,8 +1,9 @@
+-"""Minimal dependency-free, paginated PDF for recovery when ReportLab fails.
+-Uses standard PDF fonts. Unsupported characters are explicitly escaped rather
+-than silently lost; the original UTF-8 journal remains untouched.
++"""Streaming, dependency-free issues PDF. No subprocess, fonts download or layout engine.
++Only one page's lines/content are held at a time. PDF objects and the cross-reference
++index are written directly to an atomic temporary output. Original UTF-8 results
++remain unchanged; unsupported standard-font characters are explicitly escaped.
+ """
+-import os,tempfile,textwrap,unicodedata
++import os,tempfile,textwrap,unicodedata,zlib
+ from pathlib import Path
+ from defects import confirmed_issues
+ 
+@@ -14,45 +15,55 @@ def _literal(s):
+     return b'('+s.encode('cp1252').replace(b'\\',b'\\\\').replace(b'(',b'\\(').replace(b')',b'\\)')+b')'
+ 
+ def generate(result,folder):
+-    rows=confirmed_issues(result['checks']);pages=[];lines=[]
+-    def add(value,bold=False,space=0):
+-        for part in _text(value).split('\n'):
+-            for line in textwrap.wrap(part,width=88,break_long_words=True,break_on_hyphens=False,replace_whitespace=False) or ['']:
+-                if len(lines)>=49:pages.append(lines[:]);lines.clear()
+-                lines.append((line,bold))
+-        for _ in range(space):
+-            if len(lines)<49:lines.append(('',False))
+-    add('Application defects',True);add(result.get('application',''),space=1)
+-    if result.get('profile'):
+-        add('Run profile: '+result['profile'],space=1)
+-    if str(result.get('state','')).startswith('Recovered'):add('Recovered results - partial coverage.',space=1)
+-    if not rows:add('No confirmed defects recorded. This does not establish complete testing.')
+-    for r in rows:
+-        if len(lines)>44:pages.append(lines[:]);lines.clear()
+-        add(f"{r['sno']}. {r['title']} | {r['severity']}",True)
+-        for label,key in [('Module / page','module'),('Steps to reproduce','steps_to_reproduce'),('Actual result','actual'),('Expected result','expected')]:add(label+': '+r[key])
+-        add('Evidence: '+'; '.join(r['evidence']),space=1)
+-    if lines:pages.append(lines[:])
+-    objects=[b'<< /Type /Catalog /Pages 2 0 R >>',b'',b'<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',b'<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>'];ids=[]
+-    for i,page in enumerate(pages,1):
+-        pageid=len(objects)+1;ids.append(pageid);contentid=pageid+1
+-        commands=[b'BT',b'0.12 0.19 0.28 rg',b'1 0 0 1 36 804 Tm']
+-        for line,bold in page:
+-            commands.extend([b'/F2 9.5 Tf' if bold else b'/F1 9.5 Tf',_literal(line)+b' Tj',b'0 -15 Td'])
+-        commands.extend([b'ET',b'BT /F1 8 Tf 1 0 0 1 36 22 Tm '+_literal(f'Page {i} of {len(pages)}')+b' Tj ET'])
+-        stream=b'\n'.join(commands)+b'\n'
+-        objects.append(f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {contentid} 0 R >>'.encode('ascii'))
+-        objects.append(f'<< /Length {len(stream)} >>\nstream\n'.encode('ascii')+stream+b'endstream')
+-    objects[1]=f"<< /Type /Pages /Count {len(ids)} /Kids [{' '.join(str(i)+' 0 R' for i in ids)}] >>".encode('ascii')
+-    folder=Path(folder);target=folder/'AuditPilot_Report.pdf';fd,name=tempfile.mkstemp(prefix='.report-',suffix='.pdf',dir=folder)
++    """Publish a complete A4 PDF; preserve existing output if writing fails."""
++    rows=confirmed_issues(result['checks']);folder=Path(folder)
++    target=folder/'AuditPilot_Report.pdf';fd,name=tempfile.mkstemp(prefix='.report-',suffix='.pdf',dir=folder)
++    pages=[];offsets={};lines=[];page_number=0
+     try:
+         with os.fdopen(fd,'wb') as f:
+-            f.write(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');offsets=[0]
+-            for i,obj in enumerate(objects,1):
+-                offsets.append(f.tell());f.write(f'{i} 0 obj\n'.encode()+obj+b'\nendobj\n')
+-            xref=f.tell();f.write(f'xref\n0 {len(offsets)}\n0000000000 65535 f \n'.encode())
+-            for o in offsets[1:]:f.write(f'{o:010d} 00000 n \n'.encode())
+-            f.write(f'trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode())
++            f.write(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n')
++            def obj(number,data):
++                offsets[number]=f.tell();f.write(f'{number} 0 obj\n'.encode()+data+b'\nendobj\n')
++            obj(3,b'<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>')
++            obj(4,b'<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>')
++            def flush():
++                nonlocal page_number
++                if not lines:return
++                page_number+=1;page_id=5+2*len(pages);content_id=page_id+1;pages.append(page_id)
++                commands=[b'BT',b'0.12 0.19 0.28 rg',b'1 0 0 1 36 804 Tm']
++                for line,bold in lines:
++                    commands.extend([b'/F2 9.5 Tf' if bold else b'/F1 9.5 Tf',_literal(line)+b' Tj',b'0 -15 Td'])
++                commands.extend([b'ET',b'BT /F1 8 Tf 1 0 0 1 36 22 Tm '+_literal(f'Page {page_number}')+b' Tj ET'])
++                stream=zlib.compress(b'\n'.join(commands)+b'\n',1)
++                obj(page_id,f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R >>'.encode())
++                obj(content_id,f'<< /Length {len(stream)} /Filter /FlateDecode >>\nstream\n'.encode()+stream+b'endstream')
++                lines.clear()
++            def add(value,bold=False,space=0):
++                for part in _text(value).split('\n'):
++                    for line in textwrap.wrap(part,width=88,break_long_words=True,break_on_hyphens=False,replace_whitespace=False) or ['']:
++                        if len(lines)>=49:flush()
++                        lines.append((line,bold))
++                for _ in range(space):
++                    if len(lines)<49:lines.append(('',False))
++            add('Application issues',True);add(result.get('application',''),space=1)
++            if result.get('profile'):
++                add('Run profile: '+result['profile'],space=1)
++            if str(result.get('state','')).startswith('Recovered'):add('Recovered results - partial coverage.',space=1)
++            if not rows:add('No confirmed defects recorded. This does not establish complete testing.')
++            for row in rows:
++                if len(lines)>44:flush()
++                add(f"{row['sno']}. {row['title']} | {row['severity']}",True)
++                for label,key in [('Module / page','module'),('Steps to reproduce','steps_to_reproduce'),('Actual result','actual'),('Expected result','expected')]:add(label+': '+row[key])
++                add('Evidence: '+'; '.join(row['evidence']),space=1)
++            flush()
++            obj(1,b'<< /Type /Catalog /Pages 2 0 R >>')
++            obj(2,f"<< /Type /Pages /Count {len(pages)} /Kids [{' '.join(str(i)+' 0 R' for i in pages)}] >>".encode())
++            xref=f.tell();count=max(offsets)+1
++            f.write(f'xref\n0 {count}\n0000000000 65535 f \n'.encode())
++            for i in range(1,count):f.write(f'{offsets[i]:010d} 00000 n \n'.encode())
++            f.write(f'trailer\n<< /Size {count} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode())
+         os.replace(name,target)
+-    finally:Path(name).unlink(missing_ok=True)
++    finally:
++        try:Path(name).unlink(missing_ok=True)
++        except OSError:pass
+     return target
+diff --git a/app/report_task.py b/app/report_task.py
+index 5acecba..077e92b 100644
+--- a/app/report_task.py
++++ b/app/report_task.py
+@@ -1,8 +1,11 @@
+-"""Bounded report generation and independent emergency PDF renderer."""
++"""Direct, streaming issues PDF generation and saved-result recovery.
++The public build_bounded name/timeout parameter remain for caller compatibility.
++No subprocess or hard 90-second report timer is used by this path.
++"""
+ from pathlib import Path
+-import json, subprocess, sys, time
++import json,sys,time
+ 
+-REPORT_TIMEOUT=90
++REPORT_TIMEOUT=None
+ 
+ def valid_pdf(path):
+     try:
+@@ -13,34 +16,32 @@ def valid_pdf(path):
+     except OSError:return False
+ 
+ def build_bounded(folder,timeout=REPORT_TIMEOUT):
+-    folder=Path(folder).resolve();path=folder/'AuditPilot_Report.pdf'
+-    interpreter=Path(sys.executable)
+-    if interpreter.name.lower()=='pythonw.exe' and interpreter.with_name('python.exe').is_file():interpreter=interpreter.with_name('python.exe')
+-    started=time.monotonic();errors=[]
+-    for fallback in (False,True):
+-        remaining=timeout-(time.monotonic()-started)
+-        if remaining<=0:break
+-        budget=remaining if fallback else min(remaining,timeout*0.72)
+-        command=[str(interpreter),'-u',str(Path(__file__).resolve())]+(['--fallback'] if fallback else [])+[str(folder)]
+-        try:
+-            subprocess.run(command,check=True,timeout=budget,capture_output=True,text=True,encoding='utf-8',errors='replace',cwd=str(Path(__file__).resolve().parent),creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+-            if not valid_pdf(path):raise RuntimeError('PDF worker did not publish a complete report.')
+-            if fallback:
+-                try:(folder/'report-recovery.txt').write_text('Primary renderer failed; independent text PDF generated successfully. Original results retained.\n',encoding='utf-8')
+-                except OSError:pass
+-            return path
+-        except subprocess.TimeoutExpired:errors.append('renderer timed out')
+-        except subprocess.CalledProcessError as e:errors.append((e.stderr or e.stdout or 'PDF worker exited unsuccessfully').strip()[-600:])
+-        except (OSError,RuntimeError) as e:errors.append(str(e)[:400])
+-        finally:
+-            for p in folder.glob('.report-*.pdf'):
+-                try:p.unlink()
+-                except OSError:pass
+-    diagnostic='; '.join(errors)[-1200:]
+-    try:(folder/'report-error.txt').write_text(diagnostic,encoding='utf-8')
++    """Write locally with standard-library code; timeout is a legacy ignored argument.
++    Disk/permission/input failures are reported as such, never converted to a timeout.
++    Temporary output is owned and cleaned by the writer, not by a folder-wide glob.
++    """
++    folder=Path(folder).resolve();started=time.monotonic()
++    try:
++        result=read_results(folder);read_seconds=time.monotonic()-started
++        from fallback_pdf import generate
++        path=generate(result,folder)
++        if not valid_pdf(path):raise RuntimeError('PDF output is incomplete.')
++    except Exception as error:
++        message=f'{type(error).__name__}: {error}'
++        try:(folder/'report-error.txt').write_text(message[:1200],encoding='utf-8')
++        except OSError:pass
++        raise
++    # A valid published PDF must not be hidden by optional diagnostics failures.
++    try:
++        from model import atomic_json
++        atomic_json(folder/'report-status.json',{'renderer':'streaming-standard-library',
++            'read_seconds':round(read_seconds,4),'total_seconds':round(time.monotonic()-started,4),
++            'source_checks':len(result['checks']),'pdf_bytes':path.stat().st_size,'status':'Ready'})
+     except OSError:pass
+-    if errors and all(e=='renderer timed out' for e in errors):raise TimeoutError(f'PDF generation exceeded its {timeout:g}-second budget. Saved results can be recovered without retesting.')
+-    raise RuntimeError('PDF generation failed. Saved results can be recovered without retesting. '+diagnostic)
++    for name in ('report-error.txt','report-recovery.txt'):
++        try:(folder/name).unlink(missing_ok=True)
++        except OSError:pass
++    return path
+ 
+ def read_results(folder):
+     """Merge saved checks with the append-only journal, including late checks."""
+@@ -63,15 +64,19 @@ def read_results(folder):
+     if not saved:result.update(application='Recovered assessment',state='Recovered - partial coverage')
+     result['checks']=list(rows.values());return result
+ 
++def latest_run():
++    from model import data_root
++    root=data_root()/'runs'
++    folders=[p for p in root.iterdir() if p.is_dir() and any((p/n).is_file() for n in ('results.json','checks.jsonl'))] if root.is_dir() else []
++    if not folders:raise ValueError('No saved assessments found. Use --recover with an existing run folder.')
++    return max(folders,key=lambda p:p.name)
++
+ def main():
+-    folder=Path(sys.argv[-1]).resolve()
+-    if len(sys.argv)>2 and sys.argv[1]=='--recover':
+-        print(build_bounded(folder))
+-    elif len(sys.argv)>2 and sys.argv[1]=='--fallback':
+-        from fallback_pdf import generate
+-        generate(read_results(folder),folder)
+-    else:
+-        from reports import generate_pdf
+-        generate_pdf(read_results(folder),folder)
++    args=sys.argv[1:]
++    if args==['--recover-latest']:folder=latest_run()
++    elif len(args)==2 and args[0] in ('--recover','--fallback'):folder=Path(args[1]).resolve()
++    elif len(args)==1 and not args[0].startswith('--'):folder=Path(args[0]).resolve()
++    else:raise SystemExit('Usage: python app/report_task.py --recover RUN_FOLDER | --recover-latest')
++    print(build_bounded(folder))
+ 
+ if __name__=='__main__':main()
+diff --git a/tests/test_fast_reporting.py b/tests/test_fast_reporting.py
+index d72ed93..bf27632 100644
+--- a/tests/test_fast_reporting.py
++++ b/tests/test_fast_reporting.py
+@@ -23,12 +23,14 @@ def test_pdf_only_handles_long_rows_and_no_other_exports(local_data):
+     assert not (r.path/'AuditPilot_Report.docx').exists() and not (r.path/'outcomes.png').exists()
+     assert not list(r.path.glob('.report-*.pdf'))
+ 
+-def test_timeout_cleans_temporary_output(local_data,monkeypatch):
+-    r=Run({});p=r.path/'.report-test.pdf';p.write_bytes(b'partial')
+-    def slow(*args,**kwargs):raise subprocess.TimeoutExpired('report',kwargs['timeout'])
+-    monkeypatch.setattr('report_task.subprocess.run',slow)
+-    with pytest.raises(TimeoutError,match='without retesting'):build_bounded(r.path,timeout=.01)
+-    assert not p.exists() and not (r.path/'AuditPilot_Report.pdf').exists()
++def test_old_timeout_and_blocked_subprocesses_do_not_prevent_pdf(local_data,monkeypatch):
++    r=Run({});r.save()
++    def unavailable(*args,**kwargs):raise AssertionError('PDF generation must not create subprocesses')
++    monkeypatch.setattr(subprocess,'run',unavailable)
++    monkeypatch.setattr(subprocess,'Popen',unavailable)
++    path=build_bounded(r.path,timeout=.000001)
++    assert PdfReader(path).pages and not list(r.path.glob('.report-*.pdf'))
++
+ 
+ def test_pdf_generation_error_is_visible_and_results_survive(local_data,monkeypatch):
+     source=local_data/'source';source.mkdir();(source/'sample.py').write_text('x=1')
+diff --git a/tests/test_report_recovery_v184.py b/tests/test_report_recovery_v184.py
+index 14886f2..48921b2 100644
+--- a/tests/test_report_recovery_v184.py
++++ b/tests/test_report_recovery_v184.py
+@@ -6,18 +6,22 @@ from report_task import build_bounded,read_results
+ from pypdf import PdfReader
+ from webserver import Worker
+ 
+-def test_primary_failure_produces_independent_pdf(local_data,monkeypatch):
+-    r=Run({'url':'http://fixture.invalid/'});r.add('API','Users','Failed operation','Success','HTTP 500 '+('Long detail '*500),'Failed',severity='High');r.add('API','Users','PASS-MARKER','Success','Success','Passed');r.save()
+-    import report_task
+-    original=subprocess.run
+-    def runner(command,**kwargs):
+-        if '--fallback' not in command:raise subprocess.CalledProcessError(1,command,stderr='renderer dependency unavailable')
+-        return original(command,**kwargs)
+-    monkeypatch.setattr(report_task.subprocess,'run',runner)
+-    path=build_bounded(r.path,timeout=10)
++def test_pdf_does_not_require_reportlab_or_a_child_process(local_data,monkeypatch):
++    r=Run({'url':'http://fixture.invalid/','profile':'quick'});r.add('API','Users','Failed operation','Success','HTTP 500 '+('Long detail '*500),'Failed',severity='High');r.add('API','Users','PASS-MARKER','Success','Success','Passed');r.save()
++    import builtins
++    original=builtins.__import__
++    def guarded(name,*args,**kwargs):
++        if name.split('.')[0] in ('reportlab','docx','PIL'):raise ImportError('Optional renderer dependency unavailable')
++        return original(name,*args,**kwargs)
++    monkeypatch.setattr(builtins,'__import__',guarded)
++    def blocked(*args,**kwargs):raise AssertionError('Unexpected child process')
++    monkeypatch.setattr(subprocess,'run',blocked)
++    path=build_bounded(r.path,timeout=.00001)
+     text='\n'.join(p.extract_text() for p in PdfReader(path).pages)
+     assert 'Failed operation' in text and 'HTTP 500' in text and 'PASS-MARKER' not in text
+-    assert (r.path/'report-recovery.txt').exists()
++    assert 'Run profile: quick' in text
++    assert json.loads((r.path/'report-status.json').read_text())['renderer']=='streaming-standard-library'
++
+ 
+ def test_journal_only_and_corrupt_json_recovery(local_data):
+     r=Run({});r.add('API','Users','Recorded failure','Success','HTTP 500','Failed',severity='High');(r.path/'results.json').write_text('{broken')

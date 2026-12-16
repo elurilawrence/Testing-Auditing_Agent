@@ -1,0 +1,567 @@
+diff --git a/FUNCTIONAL_QA_FIXTURES.md b/FUNCTIONAL_QA_FIXTURES.md
+new file mode 100644
+index 0000000..b2ab404
+--- /dev/null
++++ b/FUNCTIONAL_QA_FIXTURES.md
+@@ -0,0 +1,54 @@
++# Functional QA contracts
++
++The issues PDF lists confirmed persistent horizontal overflow, observed connection failures, server errors, missing-page HTTP failures, failed declared field/dropdown checks, and failed fixture CRUD steps. Findings include affected page or endpoint, expected and actual behavior, and steps. Ambiguous busy screens, optional empty dropdowns, and undocumented application rules still need review.
++
++Use actual acceptance rules in a test build of the application. These examples show how to express them:
++
++```html
++<input name="phone" type="tel" pattern="[0-9]{10}"
++       data-ap-valid="1234567890" data-ap-invalid="abc">
++<input name="email" type="email" required data-ap-invalid="a@">
++<select name="district" data-ap-options-min="1">...</select>
++```
++
++The numeric rule is an example, not a universal phone format. Forms are checked using detached native controls. No form is submitted. For existing custom JavaScript validation or closed custom dropdowns this check does not infer results. For an expanded custom dropdown, the option-count contract requires a visible popup referenced by aria-controls. Example input strings are not copied into reports.
++
++## Disposable REST CRUD
++
++Run a dedicated test application at a numeric loopback URL such as http://127.0.0.1:4200, using a disposable database. Configure only an isolated fixture collection. AuditPilot does not infer write endpoints.
++
++Your local fixture JSON:
++
++```json
++{
++  "origin": "http://127.0.0.1:4200",
++  "collection": "/api/test-records",
++  "id_field": "id",
++  "marker_field": "name",
++  "create": {"state": "new"},
++  "update": {"state": "reviewed"}
++}
++```
++
++The target's GET /.well-known/auditpilot.json must return a declaration like the following. Replace the expiry placeholder with an ISO timestamp with timezone, future and no more than 24 hours away:
++
++```json
++{
++  "schema": 1,
++  "environment": "isolated-testing",
++  "origin": "http://127.0.0.1:4200",
++  "crud_collections": ["/api/test-records"],
++  "expires": "REPLACE_WITH_FUTURE_ISO_TIMESTAMP"
++}
++```
++
++The supported contract is POST collection, GET record, PATCH record, DELETE record, then GET of the retained record. Create returns a flat JSON object with the ID; reads return flat JSON with the marker, declared fields and integer d_in. A normal GET that hides deleted records cannot prove the soft-delete contract and needs a different adapter. Update and delete run only after read-back verifies the generated marker. Failed steps stop the sequence; requests are not retried.
++
++Set the local path before running the dashboard:
++
++```powershell
++$env:AUDITPILOT_CRUD_FIXTURE = 'E:\Testing_Agent\crud-fixture.json'
++.\.venv\Scripts\python.exe run.py serve --port 8899
++```
++
++Enter the loopback URL, select Quick or Local, and enable the active-check checkbox in the dashboard. The existing browser flow completes login first. The CRUD runner uses that session's cookies and observed same-origin authorization. The feature is off when the fixture environment variable is absent. Live continues to leave CRUD disabled.
+diff --git a/app/browser.py b/app/browser.py
+index f0d5f89..001b8f1 100644
+--- a/app/browser.py
++++ b/app/browser.py
+@@ -166,7 +166,21 @@ class BrowserAudit:
+         error=q.failure or 'Network failure';key=('network',q.url,error)
+         if key in self.observed:return
+         self.observed.add(key)
+-        self.run.add('Network',safe_url(q.url),'Request did not complete','Observed request completes',str(error),'Skipped' if 'ABORTED' in str(error) else 'Needs Review',severity='Low')
++        try:
++            page_url = safe_url(q.frame.url)
++        except Exception:
++            page_url = ''
++        confirmed = (self.is_api(q.url, q.resource_type) or q.resource_type == 'document') and any(
++            code in str(error) for code in ('ERR_CONNECTION_REFUSED', 'ERR_CONNECTION_RESET', 'ERR_TIMED_OUT', 'ERR_NAME_NOT_RESOLVED')
++        )
++        endpoint = safe_url(q.url)
++        self.run.add(
++            'Network', endpoint, 'Request did not complete', 'Observed request completes',
++            f'{q.method} {endpoint}: {error}',
++            'Failed' if confirmed else 'Skipped' if 'ABORTED' in str(error) else 'Needs Review',
++            severity='Medium' if confirmed else 'Low', page_url=page_url,
++            steps_to_reproduce=f'Open {page_url or endpoint} and inspect the {q.method} request to {endpoint}.',
++        )
+     def request_finished(self,q):
+         self.inflight.pop(q,None)
+         item=self.records.get(q)
+@@ -266,7 +280,8 @@ class BrowserAudit:
+             overflow_note += f" Second measurement: viewport {geometry['width']}px; content {geometry['pageWidth']}px."
+             if not bad:
+                 overflow_note += ' Initial overflow did not persist after the page settled.'
+-        self.run.add('Responsive',module,'Horizontal layout overflow','Document fits the viewport without unintended horizontal scrolling',overflow_note,'Needs Review' if bad else 'Passed',severity='Medium' if bad else 'Informational',confidence='Probable' if bad else 'Confirmed',evidence=ev,remediation='Review wide elements, minimum widths, tables and intentional scroll containers.')
++        confirmed_overflow = bad and bool(info['overflow']) and bool(geometry['overflow'])
++        self.run.add('Responsive',module,'Horizontal layout overflow','Document fits the viewport without unintended horizontal scrolling',overflow_note,'Failed' if confirmed_overflow else 'Needs Review' if bad else 'Passed',severity='Medium' if bad else 'Informational',confidence='Probable' if bad and not confirmed_overflow else 'Confirmed',page_url=safe_url(page.url),steps_to_reproduce=f'Open {safe_url(page.url)} at {width}px and inspect horizontal overflow.',evidence=ev,remediation='Review wide elements, minimum widths, tables and intentional scroll containers.')
+         if first_overlap:
+             overlap_note = json.dumps(info['overlap'])
+             if overlaps:
+@@ -284,27 +299,18 @@ class BrowserAudit:
+                     self.observed.add(key);self.run.add('Accessibility',module,'Form control accessible label','Inputs have an associated or accessible label',f"Control {field['name']} has no detected label. Placeholder text alone is insufficient.",'Needs Review',severity='Low',evidence=ev)
+         return info
+     async def constraints(self,page):
+-        # Detached native controls: never dispatch app events or submit business forms.
+-        checks=await page.evaluate(r"""() => {
+-          const visible=e=>!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
+-          return [...document.querySelectorAll('input,select,textarea')].filter(e=>visible(e)&&!e.disabled&&!e.readOnly&&!['hidden','password','file','submit','button','reset','radio'].includes(e.type)).slice(0,60).flatMap(e=>{
+-            const f=e.cloneNode(true);f.removeAttribute('id');f.removeAttribute('form');f.removeAttribute('name');const out=[];
+-            const name=(e.getAttribute('aria-label')||e.name||e.id||e.type).slice(0,80);
+-            const probe=(kind,prop,expect)=>out.push({name,kind,invalid:f.validity[prop],expect});
+-            if(e.required){if(e.type==='checkbox')f.checked=false;else if(e.tagName==='SELECT'){const o=[...f.options].find(o=>o.value==='');if(o)f.value='';else return out;}else f.value='';probe('required','valueMissing','An empty required field is rejected');}
+-            if(e.type==='email'){f.value='invalid-email';probe('email','typeMismatch','An invalid email format is rejected');}
+-            if(e.type==='url'){f.value='not-a-url';probe('URL','typeMismatch','An invalid URL format is rejected');}
+-            if(['number','range'].includes(e.type)&&e.type==='number'){
+-              if(e.min!==''&&Number.isFinite(Number(e.min))){f.value=String(Number(e.min)-1);probe('minimum','rangeUnderflow','Below-minimum value is rejected');}
+-              if(e.max!==''&&Number.isFinite(Number(e.max))){f.value=String(Number(e.max)+1);probe('maximum','rangeOverflow','Above-maximum value is rejected');}
+-            }
+-            // Native pattern oracle: only record an example the browser actually rejects.
+-            if(e.pattern){for(const candidate of ['!','xxx','123',' ']){f.value=candidate;if(f.validity.patternMismatch){probe('pattern','patternMismatch','A value outside the declared pattern is rejected');break;}}}
+-            return out;
+-          });
+-        }""")
+-        for c in checks:
+-            self.run.add('Validation',safe_url(page.url),f"Field {c['kind']} rule: {c['name']}",c['expect'],f"A copy of the field {'rejected the invalid value as expected' if c['invalid'] else 'did not reject the invalid value'}. Browser-native rule only; no live form submission or server-side assertion.",'Passed' if c['invalid'] else 'Needs Review',expectation_source='The field rules declared in the page HTML')
++        from functional_checks import FORM_CHECKS
++        url = safe_url(page.url)
++        for check in await page.evaluate(FORM_CHECKS):
++            dropdown = check['rule'].startswith('Dropdown ')
++            failed = check['status'] == 'Failed'
++            self.run.add(
++                'Functional / Dropdown' if dropdown else 'Validation', url,
++                f"{check['rule']}: {check['name']}", check['expected'], check['actual'], check['status'],
++                severity='Medium' if failed else 'Informational', page_url=url,
++                expectation_source='Declared page contract; detached native control or rendered options',
++                steps_to_reproduce=f"Open {url} and inspect {check['name']} using the declared {check['rule']} rule.",
++            )
+     async def expand_navigation(self,page):
+         """Only explicitly identified menu expanders; arbitrary buttons are never explored."""
+         selectors='button[aria-expanded=false][aria-controls],button[aria-label="Menu" i],button[aria-label="Open menu" i],button[aria-label="Toggle navigation" i]'
+@@ -410,6 +416,8 @@ class BrowserAudit:
+                     for discovered in await self.addons.discovery():self.crawler.add_url(discovered,'Scanner-discovered path','Link',self.root)
+                 await self.crawler.explore(page)
+                 await self.crawler.layouts(page)
++                from fixture_crud import run_fixture_crud
++                await run_fixture_crud(self)
+                 cookies=await self.context.cookies()
+                 for c in cookies:
+                     if re.search(r'session|auth|jwt|token',c['name'],re.I):
+diff --git a/app/fixture_crud.py b/app/fixture_crud.py
+new file mode 100644
+index 0000000..5c9b66e
+--- /dev/null
++++ b/app/fixture_crud.py
+@@ -0,0 +1,180 @@
++"""Opt-in functional CRUD for owner-declared disposable loopback REST fixtures."""
++import datetime as dt
++import ipaddress
++import json
++import os
++import re
++import uuid
++from pathlib import Path
++from urllib.parse import urlsplit
++
++from model import safe_url
++from policy import origin
++
++
++async def run_fixture_crud(audit):
++    path = os.environ.get('AUDITPILOT_CRUD_FIXTURE')
++    if not path:
++        return
++    run = audit.run
++    target = audit.root
++    record_path = None
++    current_step = 'Verify fixture prerequisites'
++    completed = []
++    request_detail = ''
++
++    def record(status, expected, actual):
++        previous = '\n'.join(completed)
++        details = f'{previous}\n{current_step}' if previous else current_step
++        request_note = f'{request_detail}. ' if request_detail else ''
++        run.add(
++            'Functional / CRUD', safe_url(record_path or target), current_step,
++            expected, request_note + actual, status,
++            severity='Medium' if status == 'Failed' else 'Informational',
++            page_url=safe_url(target), steps_to_reproduce=details,
++            expectation_source='Explicit disposable REST fixture and test environment declaration',
++        )
++
++    def require(condition, message):
++        if not condition:
++            raise ValueError(message)
++
++    async def call(method, url, payload=None, *, read_json=True):
++        nonlocal request_detail
++        require(not run.cancel.is_set(), 'Run cancelled. No request was sent.')
++        if expires:
++            require(expires > dt.datetime.now(dt.timezone.utc), 'Fixture authorization expired.')
++        request_detail = f'{method} {safe_url(url)}'
++        headers = {}
++        if audit.addons.authorization:
++            headers['Authorization'] = audit.addons.authorization
++        kwargs = {'headers': headers, 'timeout': 6000, 'max_redirects': 0, 'max_retries': 0}
++        if payload is not None:
++            kwargs['data'] = payload
++        response = await audit.context.request.fetch(url, method=method, **kwargs)
++        try:
++            request_detail += f' returned HTTP {response.status}'
++            result = None
++            if read_json and 200 <= response.status < 300:
++                body = await response.body()
++                if len(body) <= 256 * 1024:
++                    try:
++                        result = json.loads(body)
++                    except (ValueError, UnicodeError):
++                        pass
++            return response.status, result
++        finally:
++            await response.dispose()
++
++    expires = None
++    try:
++        require(run.config.get('allow_active') and run.config.get('profile') != 'live',
++                'Fixture CRUD requires the active checkbox in a profile other than Live.')
++        parsed = urlsplit(target)
++        require(parsed.scheme in ('http', 'https') and not parsed.username and not parsed.password
++                and ipaddress.ip_address(parsed.hostname or '').is_loopback,
++                'Use a numeric loopback URL such as http://127.0.0.1:4200.')
++        base = f'{parsed.scheme}://{parsed.netloc}'
++        content = Path(path).read_bytes()
++        require(len(content) <= 16 * 1024, 'Fixture file exceeds 16 KB.')
++        spec = json.loads(content)
++        require(isinstance(spec, dict) and spec.get('origin') == base, 'Fixture origin does not match the test URL.')
++        collection = spec.get('collection', '')
++        require(isinstance(collection, str) and re.fullmatch(r'/api/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*', collection),
++                'Fixture must name a disposable collection under /api/.')
++        id_key = spec.get('id_field', 'id')
++        marker_key = spec.get('marker_field', 'name')
++        require(all(isinstance(key, str) and re.fullmatch(r'[a-zA-Z_][a-zA-Z0-9_]*', key)
++                    for key in (id_key, marker_key)) and id_key != marker_key and marker_key != 'd_in',
++                'Fixture id and marker fields are invalid.')
++        create = spec.get('create', {})
++        update = spec.get('update', {})
++        for values in (create, update):
++            require(isinstance(values, dict) and all(isinstance(k, str) and
++                    type(v) in (str, int, float, bool, type(None)) for k, v in values.items())
++                    and not {id_key, 'd_in', marker_key}.intersection(values),
++                    'Fixture payloads must contain scalar fields and omit the generated marker, ID and d_in.')
++        require(all(k not in create or create[k] != value for k, value in update.items()),
++                'Update values must differ from the initial fixture values.')
++        _, declaration = await call('GET', base + '/.well-known/auditpilot.json')
++        require(isinstance(declaration, dict) and declaration.get('schema') == 1 and
++                declaration.get('environment') == 'isolated-testing' and
++                isinstance(declaration.get('crud_collections'), list) and
++                declaration.get('crud_collections') == [collection] and
++                origin(declaration['origin']) == origin(base),
++                'Target must declare this exact disposable collection.')
++        expires = dt.datetime.fromisoformat(declaration['expires'].replace('Z', '+00:00'))
++        now = dt.datetime.now(dt.timezone.utc)
++        require(expires.tzinfo is not None and now < expires <= now + dt.timedelta(hours=24),
++                'Disposable collection declaration is expired or exceeds 24 hours.')
++    except Exception as exc:
++        record('Blocked', 'An isolated CRUD fixture is authorized',
++               str(exc) if type(exc) is ValueError else f'Fixture prerequisites unavailable ({type(exc).__name__}).')
++        return
++
++    marker = 'AP-QA-' + uuid.uuid4().hex
++    collection_url = base + collection
++    current_step = 'Create fixture record'
++    try:
++        status, created = await call('POST', collection_url, {**create, marker_key: marker})
++        identifier = created.get(id_key) if isinstance(created, dict) else None
++        if status not in (200, 201) or type(identifier) not in (str, int) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', str(identifier)):
++            record('Failed', 'Create returns a record ID', 'Create did not return a successful response with a usable ID. No update or delete was attempted.')
++            return
++        record_path = f'{collection_url}/{identifier}'
++        completed.append('Create returned the test record ID.')
++
++        async def verify(values, deleted):
++            status, body = await call('GET', record_path)
++            if status != 200 or not isinstance(body, dict):
++                return 'Read-back did not return a JSON record with HTTP 200.'
++            if body.get(marker_key) != marker:
++                return 'Read-back did not return the generated fixture marker.'
++            if type(body.get('d_in')) is not int or body['d_in'] != deleted:
++                return f'Read-back did not return integer d_in={deleted}.'
++            mismatches = [key for key, value in values.items() if key not in body or body[key] != value]
++            if mismatches:
++                return 'Read-back differs for fields: ' + ', '.join(mismatches) + '.'
++            return ''
++
++        current_step = 'Read created record'
++        detail = await verify(create, 0)
++        if detail:
++            record('Failed', 'Read-back confirms the generated marker, fixture values and d_in=0',
++                   detail + ' No update or delete was attempted.')
++            return
++        completed.append('Read-back verified the created record and d_in=0.')
++
++        current_step = 'Update fixture record'
++        changed_marker = marker + '-updated'
++        status, _ = await call('PATCH', record_path, {**update, marker_key: changed_marker}, read_json=False)
++        if status not in (200, 204):
++            record('Failed', 'Update is accepted', 'Update was rejected. No delete was attempted.')
++            return
++        marker = changed_marker
++        completed.append('Update returned success.')
++        current_step = 'Read updated record'
++        expected = {**create, **update}
++        detail = await verify(expected, 0)
++        if detail:
++            record('Failed', 'Updated marker and fields persist with d_in=0',
++                   detail + ' No delete was attempted.')
++            return
++        completed.append('Read-back verified the updated fields and d_in=0.')
++        current_step = 'Soft-delete fixture record'
++        status, _ = await call('DELETE', record_path, read_json=False)
++        if status not in (200, 204):
++            record('Failed', 'Soft-delete is accepted', 'Delete was rejected.')
++            return
++        completed.append('Delete returned success.')
++        current_step = 'Verify soft deletion'
++        detail = await verify(expected, 1)
++        if detail:
++            record('Failed', 'The retained fixture returns d_in=1',
++                   detail)
++            return
++        record('Passed', 'Create, read, update and soft-delete match the fixture contract',
++               'The retained record and final d_in=1 were verified.')
++    except Exception as exc:
++        record('Blocked' if isinstance(exc, ValueError) else 'Failed',
++               'The current fixture step completes', f'{type(exc).__name__}: the step could not be verified. No retry was sent.')
+diff --git a/app/functional_checks.py b/app/functional_checks.py
+new file mode 100644
+index 0000000..e112b90
+--- /dev/null
++++ b/app/functional_checks.py
+@@ -0,0 +1,76 @@
++"""Detached form probes. No events or form submissions reach the application."""
++
++FORM_CHECKS = r'''() => {
++  const results = [];
++  const visible = e => e.getClientRects().length &&
++    getComputedStyle(e).visibility !== 'hidden';
++  const label = e => (e.getAttribute('aria-label') ||
++    e.labels?.[0]?.textContent?.trim() || e.name || e.id || e.tagName).slice(0, 100);
++  for (const e of [...document.querySelectorAll('input, select, textarea, [role=combobox]')]
++      .filter(e => visible(e) && !e.matches(':disabled,[readonly],[aria-disabled=true]')).slice(0, 60)) {
++    if (['hidden','password','file','submit','button','reset','radio'].includes(e.type)) continue;
++    const f = e.cloneNode(true);
++    f.removeAttribute('form');
++    const name = label(e);
++    const add = (rule, expected, status, actual) =>
++      results.push({name, rule, expected, status, actual: actual || (status === 'Passed'
++        ? 'Detached browser control matched the declared constraint.'
++        : 'Detached browser control did not match the declared constraint.')});
++    const sample = (rule, value, valid, expected) => {
++      f.value = value;
++      const selectable = !e.matches('select') ||
++        [...f.selectedOptions].some(option => option.value === value && !option.matches(':disabled'));
++      const accepted = f.validity.valid && selectable;
++      add(rule, expected, accepted === valid ? 'Passed' : 'Failed');
++    };
++    if (e.matches('select,[role=combobox]')) {
++      const min = e.getAttribute('data-ap-options-min');
++      if (min !== null && /^\d+$/.test(min)) {
++        const popup = document.getElementById(e.getAttribute('aria-controls') || '');
++        if (e.matches('select') || (e.getAttribute('aria-expanded') === 'true' && popup && visible(popup))) {
++          const count = e.matches('select')
++            ? [...e.options].filter(o => o.value && !o.matches(':disabled')).length
++            : popup.querySelectorAll('[role=option]:not([aria-disabled=true])').length;
++          add('Dropdown options', 'At least '+min+' usable options',
++              count >= Number(min) ? 'Passed' : 'Failed', count+' usable options found.');
++        }
++      }
++    }
++    if (!f.validity) continue;
++    if (e.required && e.matches('input,textarea,select')) {
++      if (e.type === 'checkbox') f.checked = false; else f.value = '';
++      add('Required field', 'An empty value is rejected',
++          f.validity.valueMissing ? 'Passed' : 'Failed');
++    }
++    if (e.type === 'email') sample('Email format', 'invalid-email', false, 'An invalid email is rejected');
++    if (e.type === 'url') sample('URL format', 'not-a-url', false, 'An invalid URL is rejected');
++    if (e.type === 'number') {
++      for (const [key, delta, flag] of [['min',-1,'rangeUnderflow'], ['max',1,'rangeOverflow']]) {
++        if (e[key] && Number.isFinite(Number(e[key]))) {
++          f.value = String(Number(e[key]) + delta);
++          if (f.value !== '') add('Number '+key, 'A value outside the declared limit is rejected',
++            f.validity[flag] ? 'Passed' : 'Failed');
++        }
++      }
++    }
++    if (e.type === 'tel' && !e.pattern && !e.hasAttribute('data-ap-invalid'))
++      add('Phone format', 'A phone format rule or an explicit test value is available', 'Blocked',
++          'HTML tel has no format constraint by itself. Application-specific validation was not exercised.');
++    for (const [attribute, valid] of [['data-ap-valid',true],['data-ap-invalid',false]]) {
++      const value = e.getAttribute(attribute);
++      if (value !== null && value.length <= 512) {
++        const kind = e.type === 'tel' ? 'Phone format' : e.matches('select') ? 'Dropdown selection' : 'Declared field sample';
++        sample(kind, value, valid, valid ? 'The declared valid example is accepted' : 'The declared invalid example is rejected');
++      }
++    }
++    if (e.pattern && !e.hasAttribute('data-ap-invalid')) {
++      const candidate = ['!', 'abc', '1', '1234567890123456789012345'].find(value => {
++        f.value = value;
++        return f.validity.patternMismatch;
++      });
++      if (candidate !== undefined) add(e.type === 'tel' ? 'Phone pattern' : 'Field pattern',
++          'The browser rejects an example outside the declared pattern', 'Passed');
++    }
++  }
++  return results;
++}'''
+diff --git a/tests/test_check_noise.py b/tests/test_check_noise.py
+index 80bfbbd..cd0df91 100644
+--- a/tests/test_check_noise.py
++++ b/tests/test_check_noise.py
+@@ -90,7 +90,7 @@ def sample(page_width, overlap):
+ 
+ @pytest.mark.parametrize('second_width,second_overlap,expected', [
+     (404, False, ('Passed', 'Passed')),
+-    (406, True, ('Needs Review', 'Needs Review')),
++    (406, True, ('Failed', 'Needs Review')),
+     (404, True, ('Passed', 'Needs Review')),
+ ])
+ def test_geometry_remeasurement(local_data, second_width, second_overlap, expected):
+@@ -141,7 +141,7 @@ def test_scroll_container_and_ignored_element(local_data, browser_options):
+                 await page.locator('#ignored').evaluate("element => element.removeAttribute('data-ap-ignore')")
+                 info = await audit.analyze(page, 'layout')
+                 assert info['overflow'] == ['ignored']
+-                assert audit.run.checks[-1]['status'] == 'Needs Review'
++                assert audit.run.checks[-1]['status'] == 'Failed'
+             finally:
+                 await browser.close()
+ 
+diff --git a/tests/test_core.py b/tests/test_core.py
+index 9750dfe..ebdc3d3 100644
+--- a/tests/test_core.py
++++ b/tests/test_core.py
+@@ -122,7 +122,7 @@ def test_browser_observes_and_never_mutates(local_data,monkeypatch,site,browser_
+     asyncio.run(b.execute());r.finished=now();r.state='Completed controlled browser fixture';r.save();generate_reports(r.result(),r.path)
+     assert Fixture.writes==0
+     assert any(c['status']=='Failed' and c['title']=='Server error response' for c in r.checks)
+-    assert any(c['category']=='Responsive' and c['status']=='Needs Review' for c in r.checks)
++    assert any(c['title']=='Horizontal layout overflow' and c['status']=='Failed' for c in r.checks)
+     assert any(c['category']=='Validation' and c['status']=='Passed' for c in r.checks)
+     assert any(c['status']=='Blocked' and 'Request blocked' in c['title'] for c in r.checks)
+     assert list((r.path/'evidence').glob('*.png'))
+diff --git a/tests/test_fixture_functional.py b/tests/test_fixture_functional.py
+new file mode 100644
+index 0000000..ebbe35c
+--- /dev/null
++++ b/tests/test_fixture_functional.py
+@@ -0,0 +1,112 @@
++import asyncio
++import datetime as dt
++import json
++import os
++from types import SimpleNamespace
++
++import pytest
++
++from test_core import browser_options, local_data
++from browser import BrowserAudit
++from defects import confirmed_issues
++from fixture_crud import run_fixture_crud
++from model import Run
++
++BASE = 'http://127.0.0.1:4200'
++COLLECTION = '/api/test-records'
++
++
++class FakeREST:
++    def __init__(self, failure):
++        self.failure = failure
++        self.calls = []
++        self.record = {}
++
++    async def fetch(self, url, method, **options):
++        assert options['max_redirects'] == options['max_retries'] == 0
++        self.calls.append((method, url))
++        status = 200
++        if url.endswith('/.well-known/auditpilot.json'):
++            value = {'schema': 1, 'origin': BASE, 'environment': 'isolated-testing',
++                     'crud_collections': [COLLECTION], 'expires': (dt.datetime.now(dt.timezone.utc)
++                     + dt.timedelta(minutes=30)).isoformat()}
++        elif method == 'POST':
++            self.record = dict(options['data'], id=1, d_in=0)
++            if self.failure == 'ownership':
++                self.record['name'] = 'someone-elses-record'
++            value = {'id': 1}
++            status = 201
++        elif method == 'PATCH':
++            if self.failure != 'update':
++                self.record.update(options['data'])
++            value = {}
++        elif method == 'DELETE':
++            if self.failure != 'delete':
++                self.record['d_in'] = 1
++            value = {}
++        else:
++            value = self.record
++        async def body():
++            return json.dumps(value).encode()
++        async def dispose():
++            return None
++        return SimpleNamespace(status=status, body=body, dispose=dispose)
++
++
++@pytest.mark.parametrize('failure,profile,steps,expected', [
++    (None, 'quick', 'GET POST GET PATCH GET DELETE GET', 'Passed'),
++    ('ownership', 'quick', 'GET POST GET', 'Failed'),
++    ('update', 'quick', 'GET POST GET PATCH GET', 'Failed'),
++    ('delete', 'quick', 'GET POST GET PATCH GET DELETE GET', 'Failed'),
++    (None, 'live', '', 'Blocked'),
++])
++def test_crud_contract(local_data, monkeypatch, failure, profile, steps, expected):
++    path = local_data / 'fixture.json'
++    path.write_text(json.dumps({'origin': BASE, 'collection': COLLECTION,
++                                'create': {'state': 'new'}, 'update': {'state': 'updated'}}))
++    monkeypatch.setenv('AUDITPILOT_CRUD_FIXTURE', str(path))
++    run = Run({'url': BASE, 'profile': profile, 'allow_active': True})
++    rest = FakeREST(failure)
++    audit = SimpleNamespace(run=run, root=BASE, context=SimpleNamespace(request=rest),
++                            addons=SimpleNamespace(authorization=''))
++    asyncio.run(run_fixture_crud(audit))
++    assert ' '.join(method for method, _ in rest.calls) == steps
++    assert run.checks[-1]['status'] == expected
++    if expected == 'Failed':
++        issues = confirmed_issues(run.checks)
++        assert len(issues) == 1 and 'HTTP 200' in issues[0]['actual']
++        from report_task import build_bounded
++        from pypdf import PdfReader
++        run.save()
++        report = ''.join(page.extract_text() for page in PdfReader(build_bounded(run.path)).pages)
++        assert issues[0]['title'] in report and 'test-records' in report
++
++
++@pytest.mark.integration
++def test_declared_validation_and_dropdown_failures_enter_report(local_data, browser_options):
++    from playwright.async_api import async_playwright
++    from queue import Queue
++
++    async def exercise():
++        async with async_playwright() as playwright:
++            browser = await playwright.chromium.launch(
++                headless=True, executable_path=os.environ['AUDITPILOT_CHROMIUM'],
++                args=browser_options['extra_browser_args'],
++            )
++            try:
++                page = await browser.new_page()
++                await page.set_content('''
++                    <input type="tel" name="phone" data-ap-invalid="not-a-number">
++                    <input type="email" name="email" required>
++                    <input type="number" name="count" min="1" max="5">
++                    <select name="district" data-ap-options-min="1" data-ap-valid="demo"><option value="">Select</option></select>
++                ''')
++                run = Run({'url': BASE})
++                await BrowserAudit(run, Queue()).constraints(page)
++                assert {row['title'] for row in confirmed_issues(run.checks)} == {
++                    'Phone format: phone', 'Dropdown options: district', 'Dropdown selection: district',
++                }
++                assert any(c['status'] == 'Passed' and c['title'] == 'Email format: email' for c in run.checks)
++            finally:
++                await browser.close()
++    asyncio.run(exercise())
