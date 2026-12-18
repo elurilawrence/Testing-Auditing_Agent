@@ -7,7 +7,7 @@ import os,re,tempfile,unicodedata,zlib
 from pathlib import Path
 from functional_report import functional_rows, HEADERS, plain
 
-PDF_LAYOUT_MARKER = b"% AuditPilot functional table v3"
+PDF_LAYOUT_MARKER = b"% AuditPilot functional table v4 coverage"
 
 # Standard PDF Helvetica glyph widths, in thousandths of an em (ASCII 32-126).
 _WIDTHS = (
@@ -63,10 +63,16 @@ def _literal(s):
 
 def generate(result,folder,*,filename="AuditPilot_Report.pdf",rows=None):
     """Four-column landscape table, repeat header, split tall rows safely, atomic publication."""
-    rows=functional_rows(result.get('checks',[]))
+    from report_coverage import check_rows, gaps, counts
+    rows=functional_rows(result.get('checks',[])) if rows is None else rows
+    totals=counts(result)
+    all_nonpass=[(r[0],r[4]+' | '+r[1]+' | '+r[3],r[2],'Expected: '+r[6]+'\nActual / reason: '+r[7]+'\nClassification: '+r[8]+'\nNext action: '+r[10]+'\nEvidence: '+r[11]) for r in check_rows(result) if r[4]!='Passed']
+    missing=[(r[1],r[0]+' | '+r[4]+' | '+r[2],r[3],r[5]+'\nLinked IDs: '+r[6]) for r in gaps(result)]
+    summary=' | '.join(f'{k}: {v}' for k,v in totals.items())
+    sections=[('Software Functional Testing Report',HEADERS,rows,'Confirmed functional bug groups: '+str(len(rows))+' | All recorded failures: '+str(totals.get('Failed',0))+' | See subsequent sections for unresolved checks.'),('Failed and unresolved checks',('ID','Outcome / check','Route / scope','Expected / observed / next action'),all_nonpass,summary),('Coverage gaps and unverified requirements',('ID','Inventory / item','Route / scope','Reason / evidence'),missing,'Separate inventory; entries may overlap recorded checks. Not added to outcome totals.')]
     folder=Path(folder);target=folder/filename;fd,name=tempfile.mkstemp(prefix='.report-',suffix='.pdf',dir=folder)
     pages=[];offsets={};commands=[];page_number=0;y=0
-    widths=(40,250,157,321);left=36;right=left+sum(widths);font_size=9;leading=12;bottom=48
+    widths=(77,218,148,325);left=36;right=left+sum(widths);font_size=9;leading=12;bottom=48
     try:
         with os.fdopen(fd,'wb') as f:
             f.write(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'+PDF_LAYOUT_MARKER+b'\n')
@@ -88,28 +94,31 @@ def generate(result,folder,*,filename="AuditPilot_Report.pdf",rows=None):
             def start_page():
                 nonlocal y,page_number
                 page_number+=1
-                draw('Software Functional Testing Report',left,558,19,True)
-                draw(('Illustrative sample only | Example errors: ' if result.get('state')=='Illustrative sample' else 'AuditPilot | Confirmed functional errors: ')+str(len(rows)),left,539,10)
+                draw(section_title,left,558,19,True)
+                draw(section_note,left,539,10)
+                draw('Run: '+plain(result.get('state','Unknown'))+' | '+plain(result.get('run_id','Unknown')),left,527,8)
                 draw('Page '+str(page_number),right-45,26,9)
-                draw('Recovered - partial coverage. Untested or blocked workflows are not included.' if str(result.get('state','')).startswith('Recovered') else 'Executed checks only. Untested or blocked workflows are not included.',left,26,9)
-                y=517;cells([[h] for h in HEADERS],24,True)
+                draw(('Recovered - partial coverage. ' if str(result.get('state','')).startswith('Recovered') else '')+'Unresolved work is not a pass. See all recorded checks in Excel.',left,26,9)
+                y=510;header_lines=[list(_wrap(h,(w-12)*1000/font_size,True)) for h,w in zip(section_headers,widths)];cells(header_lines,max(map(len,header_lines))*leading+10,True)
             def flush():
                 if not commands:return
                 pid=5+2*len(pages);cid=pid+1;pages.append(pid);stream=zlib.compress(b'\n'.join(commands)+b'\n',1)
                 obj(pid,f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {cid} 0 R >>'.encode())
                 obj(cid,f'<< /Length {len(stream)} /Filter /FlateDecode >>\nstream\n'.encode()+stream+b'\nendstream');commands.clear()
-            start_page()
-            if not rows:draw('No functional errors identified in the executed test cases.',left,y-26,11)
-            for row in rows:
-                lines=[[line for paragraph in _text(v).split('\n') for line in _wrap(paragraph,(w-12)*1000/font_size,False)] for w,v in zip(widths,row)]
-                total=max(map(len,lines));capacity=int((y-bottom-10)//leading)
-                if total>capacity and total<=35:flush();start_page()
-                while any(lines):
-                    cap=int((y-bottom-10)//leading)
-                    if cap<1:flush();start_page();cap=int((y-bottom-10)//leading)
-                    portion=[ls[:cap] for ls in lines];height=max(map(len,portion))*leading+10
-                    cells(portion,height);lines=[ls[cap:] for ls in lines]
-                    if any(lines):flush();start_page()
+            for section_title,section_headers,section_rows,section_note in sections:
+                start_page()
+                if not section_rows:draw('No entries recorded in this section. This does not establish complete coverage.',left,y-26,11)
+                for row in section_rows:
+                    lines=[[line for paragraph in _text(v).split('\n') for line in _wrap(paragraph,(w-12)*1000/font_size,False)] for w,v in zip(widths,row)]
+                    total=max(map(len,lines));capacity=int((y-bottom-10)//leading)
+                    if total>capacity and total<=35:flush();start_page()
+                    while any(lines):
+                        cap=int((y-bottom-10)//leading)
+                        if cap<1:flush();start_page();cap=int((y-bottom-10)//leading)
+                        portion=[ls[:cap] for ls in lines];height=max(map(len,portion))*leading+10
+                        cells(portion,height);lines=[ls[cap:] for ls in lines]
+                        if any(lines):flush();start_page()
+                flush()
             flush();obj(1,b'<< /Type /Catalog /Pages 2 0 R >>');obj(2,f"<< /Type /Pages /Count {len(pages)} /Kids [{' '.join(str(i)+' 0 R' for i in pages)}] >>".encode())
             xref=f.tell();count=max(offsets)+1;f.write(f'xref\n0 {count}\n0000000000 65535 f \n'.encode())
             for i in range(1,count):f.write(f'{offsets[i]:010d} 00000 n \n'.encode())

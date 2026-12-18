@@ -1,0 +1,32 @@
+
+    html[data-theme] .module-choice,
+    html[data-theme] .module-choice:has(input:checked),
+    html[data-theme] .module-choice:has(input:not(:checked)),
+    html[data-theme] .module-choice:hover,
+    html[data-theme] .module-choice:active,
+    html[data-theme] button,
+    html[data-theme] button:hover,
+    html[data-theme] button:active,
+    html[data-theme] button[aria-pressed=true] {
+      border-color: transparent !important;
+      box-shadow: none !important;
+      background-clip: padding-box;
+    }
+
+    html[data-theme] .module-choice:focus-within {
+      outline: none;
+    }
+
+    html[data-theme] .module-choice:has(input:focus-visible) {
+      outline: none;
+    }
+
+    html[data-theme] .module-choice input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    html[data-theme] button:focus:not(:focus-visible) {
+      outline: none;
+    }
+  

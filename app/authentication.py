@@ -4,16 +4,17 @@ import asyncio,json,queue,re,time,urllib.parse
 from policy import AUTH_PATH,MUTATION,origin
 from page_reads import WRITE_WORDS
 from model import safe_url
+from auth_controls import resolve_control
 
 REJECTION=re.compile(r'incorrect|invalid|wrong|expired|not registered|not found|does not exist|authentication failed|login failed|sign.?in failed|access denied|too many|rate limit',re.I)
 LOGIN_PATH=re.compile(r'login|signin|sign-in|authenticate|/otp(?:/|$)|verify.?code',re.I)
 
 async def _inspect_form(page):
-    fields=await page.locator('input,textarea,[contenteditable=true][role=textbox]').evaluate_all(r'''els => els.map((e,index)=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);const vis=n=>{const q=n.getBoundingClientRect(),v=getComputedStyle(n);return q.width&&q.height&&v.visibility!=='hidden'&&v.display!=='none'};const cue=/^(?:(?:investor|user|admin|phone|mobile|email|account)\s+)?(?:sign[ -]?in|log[ -]?in|login|send otp|verify otp|get otp|generate otp|request otp|enter (?:your |the )?(?:verification code|otp|mobile number|phone number)|verify (?:your |the )?code)(?:\s+(?:with|using|to)\b.*)?[.!]?$/i;let authContext=false;for(let n=e.parentElement,depth=0;n&&n!==document.body&&depth<6;n=n.parentElement,depth++){if(n.matches('header,nav,aside,main,[role=navigation],[role=main]')){if(!n.matches('main,[role=main]'))break;}const controls=[...n.querySelectorAll('h1,h2,h3,legend,button,input[type=submit],[role=button]')].filter(x=>vis(x)&&(!x.closest('header,nav,aside')||x.closest('form,[role=dialog]')));if(controls.some(x=>cue.test((x.innerText||x.value||x.getAttribute('aria-label')||'').trim()))){authContext=true;break;}if(n.matches('[role=dialog]'))break;}if(!authContext && e.type==='tel'){
+    fields=await page.locator('input,textarea,[contenteditable=true][role=textbox]').evaluate_all(r'''els => els.map((e,index)=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);const vis=n=>{const q=n.getBoundingClientRect(),v=getComputedStyle(n);return q.width&&q.height&&v.visibility!=='hidden'&&v.display!=='none'};const cue=/^(?:(?:investor|user|admin|phone|mobile|email|account)\s+)?(?:sign[ -]?in|log[ -]?in|login|send otp|verify otp|get otp|generate otp|request otp|enter (?:your |the )?(?:verification code|otp|mobile number|phone number)|verify (?:your |the )?code)(?:\s+(?:with|using|to)\b.*)?[.!]?$/i;let authContext=false;for(let n=e.parentElement,depth=0;n&&n!==document.body&&depth<6;n=n.parentElement,depth++){if(n.matches('header,nav,aside,main,[role=navigation],[role=main]')){if(!n.matches('main,[role=main]'))break;}const controls=[...n.querySelectorAll('h1,h2,h3,legend,button,input[type=submit],input[type=button],[role=button],[onclick],[ng-click],[tabindex],[class*=btn],[class*=button]')].filter(x=>vis(x)&&(!x.closest('header,nav,aside')||x.closest('form,[role=dialog]')));if(controls.some(x=>cue.test((x.innerText||x.value||x.getAttribute('aria-label')||'').trim()))){authContext=true;break;}if(n.matches('[role=dialog]'))break;}if(!authContext && e.type==='tel'){
  const group=e.closest('form')||e.closest('label')||e;
  const heading=group.previousElementSibling;
  authContext=!!(heading && heading.matches('h1,h2,h3') && vis(heading) && cue.test(heading.innerText.trim()));
-}return {index,authContext,visible:r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden',disabled:e.disabled||e.readOnly,type:e.isContentEditable?'contenteditable':(e.type||'text').toLowerCase(),hint:[e.name,e.id,e.placeholder,e.getAttribute('aria-label'),e.getAttribute('aria-labelledby')?.split(/\s+/).map(id=>document.getElementById(id)?.innerText||'').join(' '),...[...(e.labels||[])].map(l=>l.innerText)].filter(Boolean).join(' ').slice(0,250),auto:e.autocomplete||'',numeric:e.inputMode==='numeric'||e.type==='number',max:e.maxLength||-1,otp:!!e.closest('ng-otp-input,input-otp,[class*=otp],[class*=verification-code]')||/otp/i.test(e.getRootNode().host?.tagName||''),validation:e.willValidate&&!e.validity.valid?e.validationMessage:''}})''')
+}return {index,authContext,visible:r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden',disabled:e.disabled||e.readOnly||!!e.closest('[aria-disabled=true],[inert]'),type:e.isContentEditable?'contenteditable':(e.type||'text').toLowerCase(),hint:[e.name,e.id,e.placeholder,e.getAttribute('aria-label'),e.getAttribute('aria-labelledby')?.split(/\s+/).map(id=>document.getElementById(id)?.innerText||'').join(' '),...[...(e.labels||[])].map(l=>l.innerText)].filter(Boolean).join(' ').slice(0,250),auto:e.autocomplete||'',numeric:e.inputMode==='numeric'||e.type==='number',max:e.maxLength||-1,otp:!!e.closest('ng-otp-input,input-otp,[class*=otp],[class*=verification-code]')||/otp/i.test(e.getRootNode().host?.tagName||''),validation:e.willValidate&&!e.validity.valid?e.validationMessage:''}})''')
     view=await page.evaluate(r'''() => {const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width&&r.height&&s.display!=='none'&&s.visibility!=='hidden'};const texts=[...document.querySelectorAll('[role=alert],.alert-danger,.error-message,.error,.invalid-feedback,mat-error,.mat-mdc-form-field-error,.toast,.toast-error,[aria-live=assertive],.swal2-html-container,p,small')].filter(visible).map(e=>(e.innerText||'').replace(/\s+/g,' ').trim()).filter(t=>t&&t.length<350);return {text:(document.body?.innerText||'').slice(0,5000),errors:[...new Set(texts)].slice(0,40),marker:!![...document.querySelectorAll('a,button,[role=button]')].filter(visible).find(e=>/^(?:log out|logout|sign out)$/i.test((e.innerText||e.getAttribute('aria-label')||'').trim()))}}''')
     path_auth=bool(LOGIN_PATH.search(urllib.parse.urlsplit(page.url).path+urllib.parse.urlsplit(page.url).fragment))
     usable=[f for f in fields if f['visible'] and not f['disabled'] and f['type'] not in ('hidden','checkbox','radio','submit','button','file')]
@@ -51,7 +52,7 @@ class AuthController:
         self.mode='unknown';self.stage='manual';self.notice='';self.error='';self.kind='';self.busy=False
         self.masks=[];self.last_identity='';self.last_publish=None;self.accepted=False
         self.attempt=0;self.submit_until=0;self.requests={};self.api_error='';self.api_rejected=False;self.auto_submit=False;self.attempt_start_url=''
-        self.failure_records=set();self.baseline_errors=set();self.signature=''
+        self.failure_records=set();self.baseline_errors=set();self.signature='';self.submitted_values=[];self.submit_requests={}
     def clean(self,text):
         text=re.sub(r'<[^>]+>',' ',str(text))
         for value in sorted(set(self.masks),key=len,reverse=True):
@@ -90,7 +91,7 @@ class AuthController:
                     if isinstance(value,list):return any(writes(x) for x in value)
                     return False
                 if writes(payload):return False
-            return bool(raw and len(raw)<65536 and any(v and len(v)>=3 and (v in raw or urllib.parse.quote_plus(v) in raw) for v in self.masks))
+            return bool(raw and len(raw)<65536 and any(v and len(v)>=3 and (v in raw or urllib.parse.quote_plus(v) in raw) for v in (self.submitted_values or self.masks)))
         except Exception:return False
     def observe_request(self,q,reason):
         if not self.audit.auth or q.resource_type not in ('fetch','xhr','document'):return
@@ -98,6 +99,9 @@ class AuthController:
             if q.frame.page!=self.page:return
             relevant=reason in ('user-assisted authentication endpoint','authentication navigation or resource') or self.matches_submit(q)
             if not relevant:return
+            # A background session poll must not clear a previous rejection.
+            submission=self.submission_request(q)
+            if not submission:return
             # A new manually submitted browser attempt clears the previous rejection.
             if not self.busy and (self.error or not self.attempt):self.begin_attempt()
             self.requests[q]=self.attempt
@@ -105,7 +109,9 @@ class AuthController:
             if raw and len(raw)<65536:
                 try:self.mask_payload(json.loads(raw))
                 except ValueError:self.mask_payload(urllib.parse.parse_qs(raw))
-            if self.stage=='otp' and re.search(r'otp|verify|code|sign.?in|login',q.url,re.I):self.auto_submit=True
+            if submission:
+                self.submit_requests[q]=self.attempt
+                if self.stage=='otp':self.auto_submit=True
         except Exception:pass
     async def observe_response(self,res,content_type):
         q=res.request
@@ -164,7 +170,7 @@ class AuthController:
         signature=json.dumps(event,sort_keys=True)
         if force or signature!=self.last_publish:self.last_publish=signature;self.run.event('auth',**event)
     def begin_attempt(self):
-        self.attempt+=1;self.submit_until=time.monotonic()+10;self.api_error='';self.api_rejected=False;self.auto_submit=False;self.error='';self.kind='';self.attempt_start_url=self.page.url
+        self.attempt+=1;self.submitted_values=[];self.submit_until=time.monotonic()+10;self.api_error='';self.api_rejected=False;self.auto_submit=False;self.error='';self.kind='';self.attempt_start_url=self.page.url
     def reject(self,text):
         self.error=self.clean(text);self.busy=False
         self.kind='otp' if self.stage=='otp' else 'password' if re.search(r'password',self.error,re.I) else 'user' if re.search(r'user|phone|mobile|email',self.error,re.I) else 'credentials'
@@ -175,19 +181,21 @@ class AuthController:
     async def fill(self,field,value,otp=False):
         locator=self.page.locator('input,textarea,[contenteditable=true][role=textbox]').nth(field['index'])
         await locator.fill('',timeout=4000)
-        if otp:await locator.press_sequentially(value,delay=35,timeout=5000)
+        if otp:
+            try:await locator.press_sequentially(value,delay=35,timeout=5000)
+            except Exception:
+                if self.identity_request_seen() or self.api_rejected:return
+                snap=await inspect_form(self.page)
+                if not snap['otp']:return
+                raise
         else:await locator.fill(value,timeout=4000)
+        if otp and (self.identity_request_seen() or self.api_rejected):return
+        if otp:
+            snap=await inspect_form(self.page)
+            if not snap['otp']:return
         if await locator.is_visible():
             current=await locator.input_value() if field['type']!='contenteditable' else await locator.inner_text()
             if current!=value:raise ValueError('The target field did not accept the supplied value.')
-    async def button(self,pattern):
-        controls=self.page.locator('button,input[type=submit],[role=button],a')
-        for index in range(await controls.count()):
-            c=controls.nth(index)
-            if not await c.is_visible() or not await c.is_enabled():continue
-            name=await c.get_attribute('aria-label') or await c.inner_text() or await c.get_attribute('value') or ('Submit' if await c.get_attribute('type')=='submit' else '')
-            if re.search(pattern,' '.join((name or '').split()),re.I):return c
-        return None
     async def phone_field(self,field,value):
         # Real keystrokes trigger keyup/keydown handlers used by masked Angular,
         # React and legacy inputs. Blur commits forms using change/blur validation.
@@ -205,40 +213,46 @@ class AuthController:
                 raise ValueError('The phone field did not accept the full number. Check the required number format or country code.')
             await locator.blur(timeout=4000)
         return locator
+    def submission_request(self,q):
+        """Ignore background session polls and preflights when detecting auto-submit."""
+        try:
+            method=q.method.upper();parsed=urllib.parse.urlsplit(q.url);path=parsed.path
+            if method not in ('POST','GET'):return False
+            raw=q.post_data or parsed.query or ''
+            if raw and len(raw)<65536 and any(v and (v in raw or urllib.parse.quote_plus(v) in raw) for v in self.submitted_values):return True
+            if method=='GET' and not parsed.query:return False
+            if self.stage=='identity':pattern=r'otp|request.?code|send.?code|verify.?phone|verify.?mobile|(?:login|signin|sign-in)'
+            elif self.stage=='otp':pattern=r'otp|verify.?code|verify.?otp|login|signin|sign-in'
+            else:pattern=r'login|signin|sign-in|authenticate'
+            return bool(re.search(pattern,path,re.I))
+        except Exception:return False
     def identity_request_seen(self):
-        return any(attempt==self.attempt and (q.method=='POST' or (q.method=='GET' and bool(re.search(r'otp|request.?code|send.?code|verify.?phone|verify.?mobile',urllib.parse.urlsplit(q.url).path,re.I)))) for q,attempt in self.requests.items())
-    async def identity_button(self,field):
-        # Prefer explicit authentication controls. A generic Submit is allowed
-        # only if it belongs to the selected form, or is the sole visible
-        # candidate on an already detected login screen.
-        explicit=r'^(?:(?:send|get|request|generate|receive)\s*(?:an?\s+)?(?:otp|one[ -]?time (?:password|code)|(?:verification |security )?code|sms)|next|continue|proceed|login|log\s*in|sign\s*in)(?:\b|$)'
-        generic=r'^(?:submit(?:\s+(?:number|phone|mobile))?|verify(?:\s+(?:phone|mobile|number|mobile number|phone number))?)$'
-        deadline=time.monotonic()+5
+        return any(attempt==self.attempt for attempt in self.submit_requests.values())
+    async def submit_control(self,field,stage):
+        # Wait for framework validation/debounce to enable the real control.
+        # The same scoped resolver is used for phone, password and OTP forms.
+        deadline=time.monotonic()+6
         while time.monotonic()<deadline and not self.run.cancel.is_set():
             if self.identity_request_seen() or self.api_rejected:return None
             snap=await inspect_form(self.page)
-            if snap['otp'] or snap['password'] or not snap['identity']:return None
-            controls=self.page.locator('button,input[type=submit],input[type=button],[role=button],a')
-            candidates=[]
-            for i in range(min(await controls.count(),100)):
-                c=controls.nth(i)
-                if not await c.is_visible() or not await c.is_enabled():continue
-                # Check all label sources, not just an unrelated icon aria-label.
-                info=await c.evaluate(r"""(e,index)=>{const inputs=document.querySelectorAll('input,textarea,[contenteditable=true][role=textbox]');const f=inputs[index];return {names:[e.innerText,e.getAttribute('aria-label'),e.value,e.title].filter(Boolean),sameForm:!!(f?.form&&e.form===f.form),submit:e.type==='submit',ariaDisabled:e.getAttribute('aria-disabled')==='true'}}""",field['index'])
-                if info['ariaDisabled']:continue
-                names=[' '.join(n.split()) for n in info['names']]
-                if any(re.search(r'\b(?:resend|cancel|register|sign up|forgot|back|delete|pay|reset)\b',n,re.I) for n in names):continue
-                direct=any(re.search(explicit,n,re.I) for n in names)
-                plain=any(re.search(generic,n,re.I) for n in names) or (info['submit'] and info['sameForm'] and not names)
-                if direct or plain:candidates.append((c,info['sameForm'],direct))
-            for group in ([c for c,own,direct in candidates if own and direct],[c for c,own,direct in candidates if own],[c for c,own,direct in candidates if direct],[c for c,own,direct in candidates]):
-                if len(group)==1:return group[0]
-                if len(group)>1:break
+            fields=snap['identity'] if stage=='identity' else snap['otp'] if stage=='otp' else snap['password']
+            if not fields or (stage=='identity' and (snap['otp'] or snap['password'])):return None
+            if await self.complete(snap):return None
+            # Re-resolve the field after framework rerenders. Avoid stale nth indexes.
+            active=next((f for f in fields if f['hint']==field['hint'] and f['type']==field['type']),fields[0] if len(fields)==1 or stage=='otp' else None)
+            if active is None:return None
+            button=await resolve_control(self.page,active,stage)
+            if button is not None:return button
             await asyncio.sleep(.2)
         return None
+    async def identity_button(self,field):
+        return await self.submit_control(field,'identity')
     async def complete(self,snapshot):
         path=urllib.parse.urlsplit(self.page.url)
-        return not self.api_rejected and not snapshot['needed'] and not snapshot['errors'] and snapshot['text_length']>10 and (not LOGIN_PATH.search(path.path+path.fragment) or snapshot['marker']) and not self.audit.api_busy(self.page)
+        # Unrelated background polls must not block a visibly signed-in page.
+        pending=any(p==self.page and (q in self.submit_requests or getattr(q,'resource_type','')=='document') for q,p in getattr(self.audit,'inflight',{}).items())
+        ready=not pending if snapshot['marker'] else not self.audit.api_busy(self.page)
+        return not self.api_rejected and not snapshot['needed'] and not snapshot['errors'] and snapshot['text_length']>10 and (not LOGIN_PATH.search(path.path+path.fragment) or snapshot['marker']) and ready
     async def outcome(self,before_stage):
         stable=0;deadline=time.monotonic()+(20 if before_stage=='identity' else 8)
         while time.monotonic()<deadline and not self.run.cancel.is_set():
@@ -248,7 +262,7 @@ class AuthController:
                 stable+=1
                 if stable>=2:self.accepted=True;self.busy=False;return
             else:stable=0
-            if before_stage=='identity' and snapshot['otp']:
+            if before_stage in ('identity','credentials') and snapshot['otp']:
                 self.busy=False;self.notice='OTP requested. Enter the received code.';self.publish(snapshot,True);return
             if before_stage=='identity' and snapshot['password']:
                 self.busy=False;self.notice='Enter your password to finish sign-in.';self.publish(snapshot,True);return
@@ -274,7 +288,7 @@ class AuthController:
             self.notice='Username entered. Enter the password before signing in.';self.error='';self.kind='';self.publish(await inspect_form(self.page),True);return
         if snapshot['otp']:
             self.notice='The code-entry step is ready. Enter the received OTP; it will not be resent automatically.';self.publish(snapshot,True);return
-        self.baseline_errors=set(snapshot['errors']);self.begin_attempt();self.busy=True;self.publish(snapshot,True)
+        self.baseline_errors=set(snapshot['errors']);self.begin_attempt();self.submitted_values=[value];self.busy=True;self.publish(snapshot,True)
         try:
             if phone:await self.phone_field(field,value)
             else:await self.fill(field,value)
@@ -287,6 +301,7 @@ class AuthController:
             button=await self.identity_button(field)
             snapshot=await inspect_form(self.page)
             if self.identity_request_seen() or self.api_rejected or snapshot['otp'] or snapshot['password'] or not snapshot['identity']:
+                if button is not None:await button.dispose()
                 await self.outcome('identity');return
             if button is None:
                 validation=next((f['validation'] for f in snapshot['identity'] if f.get('validation')), '')
@@ -294,7 +309,8 @@ class AuthController:
                 raise ValueError('No enabled, unambiguous phone/username submit button was found. Check the testing browser for the required format or additional fields.')
             # Refresh the bounded authorization window just before the one click.
             self.submit_until=time.monotonic()+10
-            await button.click(timeout=5000)
+            try:await button.click(timeout=5000)
+            finally:await button.dispose()
             await self.outcome('identity')
         finally:self.busy=False
     async def code(self,value,identity=''):
@@ -316,20 +332,39 @@ class AuthController:
                 else:raise ValueError('Enter the username before signing in.')
         if otp and len(fields)>1 and len(value)!=len(fields):raise ValueError('Enter the complete '+str(len(fields))+'-character OTP.')
         if otp and len(fields)==1 and fields[0]['max']>0 and len(value)>fields[0]['max']:raise ValueError('The OTP exceeds the length accepted by the target field.')
-        self.masks.append(value);self.baseline_errors=set(snapshot['errors']);self.begin_attempt();self.busy=True;self.publish(snapshot,True)
-        if otp and len(fields)>1:
-            # Clear the complete old code before typing a replacement; auto-verify widgets
-            # otherwise submit a mixture of new and stale digits after each keypress.
-            for field in fields:await self.page.locator('input,textarea,[contenteditable=true][role=textbox]').nth(field['index']).fill('',timeout=4000)
-            for field,char in zip(fields,value):await self.fill(field,char,True)
-        else:await self.fill(fields[0],value,otp)
-        if otp:await asyncio.sleep(.12) # Let OTP widgets that auto-verify emit their request first.
-        after=await inspect_form(self.page)
-        if not await self.complete(after) and not (otp and self.auto_submit):
-            button=await self.button(r'^(?:verify(?:\s+(?:otp|code))?|submit|login|log in|sign in|continue|confirm(?:\s+(?:otp|code))?)$')
-            if button is None:raise ValueError('The value was entered, but no verification/sign-in button was identified. Submit in the testing browser.')
-            await button.click(timeout=5000)
-        await self.outcome('otp' if otp else 'credentials')
+        self.masks.append(value);self.baseline_errors=set(snapshot['errors']);self.begin_attempt();self.submitted_values=[value]+([self.last_identity] if not otp and self.last_identity else []);self.busy=True;self.publish(snapshot,True)
+        stage='otp' if otp else 'credentials'
+        try:
+            if otp and len(fields)>1:
+                # Clear stale digits before typing; preserve the widget's native keyboard events.
+                for field in fields:await self.page.locator('input,textarea,[contenteditable=true][role=textbox]').nth(field['index']).fill('',timeout=4000)
+                for field,char in zip(fields,value):
+                    if self.identity_request_seen() or self.api_rejected:break
+                    await self.fill(field,char,True)
+            else:await self.fill(fields[0],value,otp)
+            after=await inspect_form(self.page)
+            if self.identity_request_seen() or self.api_rejected or await self.complete(after) or (otp and not after['otp']) or (not otp and after['otp']):
+                await self.outcome(stage);return
+            # Commit Angular/React/custom fields that validate on blur.
+            current=after['otp'] if otp else after['password']
+            if current:
+                locator=self.page.locator('input,textarea,[contenteditable=true][role=textbox]').nth(current[-1]['index'])
+                await locator.blur(timeout=4000)
+            await asyncio.sleep(.45)
+            after=await inspect_form(self.page)
+            if self.identity_request_seen() or self.api_rejected or await self.complete(after) or (otp and not after['otp']) or (not otp and after['otp']):
+                await self.outcome(stage);return
+            button=await self.submit_control(fields[-1],stage)
+            after=await inspect_form(self.page)
+            if self.identity_request_seen() or self.api_rejected or await self.complete(after) or (otp and not after['otp']) or (not otp and after['otp']):
+                if button is not None:await button.dispose()
+                await self.outcome(stage);return
+            if button is None:raise ValueError('The value was entered, but no enabled, unambiguous verification/sign-in control was found. Complete this step in the testing browser.')
+            self.submit_until=time.monotonic()+10
+            try:await button.click(timeout=5000)
+            finally:await button.dispose()
+            await self.outcome(stage)
+        finally:self.busy=False
     async def show_browser(self):
         try:
             from browser_visibility import set_window
@@ -363,6 +398,8 @@ class AuthController:
         deadline=time.monotonic()+int(self.run.config.get('auth_wait_seconds',900));stable=0
         try:
             while time.monotonic()<deadline and not self.run.cancel.is_set():
+                consent=getattr(self.audit,'consent',None)
+                if consent:await consent.recover(self.page)
                 snapshot=await inspect_form(self.page)
                 if self.api_rejected:self.reject(self.api_error)
                 elif snapshot['errors']:self.reject(snapshot['errors'][0])
@@ -395,7 +432,7 @@ class AuthController:
                     if not self.accepted and not self.page.is_closed():self.publish(await inspect_form(self.page),True)
             self.run.add('Authentication','Login','Authentication continuation','A usable signed-in session is available','Sign-in timed out or the scan was stopped. Protected modules remain untested.','Blocked');return False
         finally:
-            self.audit.auth=False;self.run.event('auth_done');self.masks.clear();self.last_identity=''
+            self.audit.auth=False;self.run.event('auth_done');self.masks.clear();self.submitted_values.clear();self.last_identity=''
             # Discard stale button clicks and credential commands from this completed attempt.
             while True:
                 try:self.audit.commands.get_nowait()

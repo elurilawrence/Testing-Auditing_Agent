@@ -27,7 +27,7 @@ def test_simple_four_columns_and_recorded_steps(local_data):
     assert 'TC-001' in rows[0][3] and 'invalid-email' in rows[0][3] and 'Click Save' in rows[0][3] and '<input>' not in rows[0][1]
     p=generate(r.result(),r.path);text='\n'.join(x.extract_text() for x in PdfReader(p).pages)
     assert all(x in text for x in ('Sl. No.','Executed Test Case','Invalid email accepted','Click Save','/records/add'))
-    assert 'Color contrast' not in text and 'Pending request' not in text
+    assert 'Color contrast' in text and 'Pending request' in text
 
 def test_spreadsheet_reader_and_declaration(local_data):
     p=local_data/'fixture.xlsx';p.write_bytes(workbook());assert excel_content(p)==[['Name','Status'],['Synthetic','Active']]

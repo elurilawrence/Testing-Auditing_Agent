@@ -1,0 +1,35 @@
+
+    html[data-theme] .module-choice,
+    html[data-theme] .module-choice:has(input:checked),
+    html[data-theme] .module-choice:has(input:not(:checked)),
+    html[data-theme] .module-choice:hover,
+    html[data-theme] .module-choice:active,
+    html[data-theme] button {
+      border: 0 !important;
+      box-shadow: none !important;
+      background-clip: border-box !important;
+    }
+
+    html[data-theme] .module-choice {
+      padding: 11px 13px;
+      overflow: hidden;
+      filter: none !important;
+    }
+
+    html[data-theme] .module-choice::before,
+    html[data-theme] .module-choice::after,
+    html[data-theme] button::before,
+    html[data-theme] button::after {
+      content: none !important;
+      display: none !important;
+    }
+
+    html[data-theme=dark] .module-choice:has(input:checked) {
+      background: linear-gradient(90deg, #574450 0%, #30252e 32%, #171217 70%, #100d10 90%, #100d10 100%) !important;
+    }
+
+    html[data-theme] .module-choice input:focus-visible {
+      outline: 0;
+      box-shadow: 0 0 0 2px #a5839b !important;
+    }
+  

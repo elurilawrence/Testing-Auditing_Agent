@@ -1,0 +1,90 @@
+
+    .module-choice {
+      transition: opacity .22s ease, border-color .22s ease, box-shadow .22s ease, transform .22s ease
+    }
+
+    .module-choice input[type=checkbox] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      margin: 0;
+      right: 8px;
+      top: 7px;
+      border: 1.5px solid #a5839b;
+      border-radius: 50%;
+      background: transparent;
+      display: grid;
+      place-content: center;
+      cursor: pointer;
+      transition: border-color .2s, box-shadow .2s
+    }
+
+    .module-choice input[type=checkbox]::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #d4aec8;
+      transform: scale(0);
+      transition: transform .28s cubic-bezier(.2, 1.6, .4, 1)
+    }
+
+    .module-choice input:checked::before {
+      transform: scale(1)
+    }
+
+    .module-choice input:checked {
+      border-color: #d4aec8;
+      box-shadow: 0 0 9px #a5839b66
+    }
+
+    .module-choice:has(input:checked) {
+      border-color: #a5839b88
+    }
+
+    .module-choice:active {
+      transform: scale(.97)
+    }
+
+    .module-choice input:focus-visible {
+      outline: 2px solid #a5839b;
+      outline-offset: 3px
+    }
+
+    .module-choice input:disabled {
+      cursor: default
+    }
+
+    .module-choice b {
+      padding-right: 17px
+    }
+
+    .module-choice.selection-pulse input:checked {
+      animation: moduleRipple .48s ease-out
+    }
+
+    @keyframes moduleRipple {
+      0% {
+        box-shadow: 0 0 0 0 #d4aec899
+      }
+
+      100% {
+        box-shadow: 0 0 0 9px transparent
+      }
+    }
+
+    [data-theme=light] .module-choice input:checked::before {
+      background: #a5839b
+    }
+
+    @media(prefers-reduced-motion:reduce) {
+
+      .module-choice,
+      .module-choice input,
+      .module-choice input::before {
+        transition: none !important;
+        animation: none !important
+      }
+    }
+  

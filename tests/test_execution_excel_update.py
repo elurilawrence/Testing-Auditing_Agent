@@ -33,9 +33,12 @@ def test_native_checkbox_conditional_format_and_formulas(local_data):
         assert 'xl/featurePropertyBag/featurePropertyBag.xml' in z.namelist()
         assert 'Checkbox' in z.read('xl/featurePropertyBag/featurePropertyBag.xml').decode()
         assert 'COUNTIF(E8:E8,TRUE)' in sheet and sheet.count('$E8=TRUE')==5
-        assert '9ED8B2' in styles and 'Color contrast' not in strings
+        assert '9ED8B2' in styles and 'Color contrast' in strings
         assert 'Click Download Excel' in strings and 'TC-001' in strings
-        assert 'File did not download.' not in strings
+        assert 'File did not download.' in strings
+        from test_stage2_report_coverage import sheet_rows
+        first=' '.join(' '.join(row) for row in sheet_rows(p,1))
+        assert 'Color contrast' not in first and 'File did not download.' not in first
         assert 'r="E8"' in sheet and 't="b"' in sheet
     first=p.read_bytes();assert recover(r.path)==p and first==p.read_bytes()
 
@@ -91,4 +94,4 @@ def test_pdf_and_excel_share_verified_functional_cases(local_data):
     report = " ".join(page.extract_text() for page in PdfReader(pdf).pages)
     for output in (strings, report):
         assert "TC-001" in output and "Click Download Excel" in output
-        assert "Legacy export" not in output and "Color contrast" not in output
+        assert "Legacy export" in output and "Color contrast" in output

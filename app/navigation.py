@@ -96,6 +96,8 @@ READINESS = r"""() => {
 
 async def wait_ready(audit,page,*,entry=False):
     """Bounded stability check. Keep the bootstrap window for scripted login pages."""
+    consent=getattr(audit,'consent',None)
+    if consent:await consent.recover(page)
     start=time.monotonic()
     deadline=start+(1.2 if entry else 8)
     previous=None
@@ -110,6 +112,7 @@ async def wait_ready(audit,page,*,entry=False):
             elif stable_since is None or previous!=sample['signature']:
                 stable_since=now
             elif now-stable_since >= (.075 if sample['static'] else 1.2 if entry else .35):
+                if consent:await consent.recover(page)
                 return
             previous=sample['signature']
             interval=.08 if sample['static'] else .18
@@ -119,6 +122,8 @@ async def wait_ready(audit,page,*,entry=False):
             stable_since=None
             interval=.18
         await asyncio.sleep(min(interval,max(0,deadline-time.monotonic())))
+
+    if consent:await consent.recover(page)
 
 
 class Explorer:
@@ -131,17 +136,19 @@ class Explorer:
         self.refresh_attempts=set();self.refresh_recovered=set();self.refresh_findings=set()
         self.refreshed_urls=set();self.active_base='';self.active_actions=();self.url_controls={};self.inline_layouts=set()
         self.layout_states={};self.resize_navigation=False
+        self.layout_counts={};self.layout_details={};self.active_viewport=None
         self.single_pass=getattr(audit,"single_pass",None);self.menu_pages=set();self.auth_declined=False;self.semantic_actions={};self.app_map=ApplicationMap()
     def snapshot(self):
         check_counts=Counter(c.get('page_id') for c in self.run.checks if c.get('page_id'))
         rows=[{'id':t.key,'name':t.label,'kind':t.kind,'url':safe_url(t.final_url or t.url),'status':t.state,'reason':t.reason,'from':safe_url(t.parent) if t.parent else '',
-            'checks':check_counts[t.key],'screen_sizes':self.layout_states.get(t.key,'Not run')} for t in self.tasks.values()]
+            'checks':check_counts[t.key],'screen_sizes':self.layout_states.get(t.key,'Not run'),
+            'screen_size_counts':self.layout_counts.get(t.key,{}),'viewport_details':self.layout_details.get(t.key,[])} for t in self.tasks.values()]
         counts={s:sum(t.state==s for t in self.tasks.values()) for s in ('Queued','Checking','Checked','Blocked','Failed','Duplicate')}
         return {'pages_found':sum(t.state!='Duplicate' for t in self.tasks.values()),'pages_checked':len(self.visited),'pages_pending':counts['Queued']+counts['Checking'],
             'pages_blocked':counts['Blocked'],'pages_failed':counts['Failed'],'duplicates':counts['Duplicate'],'excluded_links':self.excluded,
             'modules_checked':sum(t.kind in ('Menu','Tab','Card') for t in self.visited),'navigation_actions':self.action_count,'pages':rows,
-            'layout_pages_checked':self.layout_checked,'layout_pages_pending':max(0,len(self.visited)-self.layout_checked-self.layout_blocked) if self.audit.viewports else 0,
-            'layout_pages_blocked':self.layout_blocked,'screen_sizes_checked':self.layout_samples,'limit_note':self.reason,
+            'layout_pages_checked':self.layout_checked,'layout_pages_pending':sum(self.layout_states.get(t.key) not in ('Done','Not completed') for t in self.visited) if self.audit.viewports else 0,
+            'layout_pages_blocked':self.layout_blocked,'screen_sizes_checked':self.layout_samples,'active_viewport':self.active_viewport,'limit_note':self.reason,
             'partial_pages':sum(t.state=='Checked' and bool(t.reason) for t in self.visited),
             'pages_refreshed':len(self.refresh_attempts),'pages_recovered_after_refresh':len(self.refresh_recovered),
             'unique_routes_attempted':len(self.single_pass.routes) if self.single_pass else len({route_key(t.final_url or t.url) for t in self.visited}),
@@ -436,6 +443,10 @@ class Explorer:
                     self.queue.remove(t);self.queue.appendleft(t);break
         self.emit()
         while self.queue and len(self.visited)<self.page_limit and time.monotonic()-self.started<self.time_limit and self.action_count<self.max_actions and not self.run.cancel.is_set():
+            if hasattr(self.run,'wait_if_paused'):
+                paused=await self.run.wait_if_paused()
+                self.started+=paused
+                if self.run.cancel.is_set():break
             if self.browser_lost(page):
                 replacement=await self.audit.recover_main_page(page) if hasattr(self.audit,'recover_main_page') else None
                 if replacement is None:
@@ -451,103 +462,127 @@ class Explorer:
             self.run.current_module=task.label;self.run.current_page_id=task.key;self.run.current_steps=[]
             self.run.progress('Pages & modules',f'Opening {task.label} · {len(self.visited)} checked, {len(self.queue)} waiting',35)
             try:
-                self.action_before_url="";self.action_before_signature=""
-                if page.url=='about:blank':
-                    # A replacement tab starts blank; only navigate to a known in-scope queued route.
-                    if not navigation_allowed(task.url,self.root):raise ValueError('Recovery route outside approved scope.')
-                    await page.goto(task.url,wait_until='domcontentloaded',timeout=25000)
-                    await self.ready(page)
-                # Navigation itself is bounded except for the existing explicit login flow.
-                fingerprint=await self.restore(page,task)
-                self.run.current_steps.insert(0,{'number':1,'action':'Open discovered module','target':safe_url(page.url),'expected':'Module opens','actual':'Module opened','status':'Passed'})
-                guards=getattr(self.audit,'guards',None)
-                if guards:
-                    from interaction_guards import DIALOGS
-                    if await page.locator(DIALOGS).count():
-                        if getattr(self.audit,'full_audit',True):
-                            await asyncio.wait_for(self.audit.analyze(page,'dialog-'+task.key+'-desktop'),timeout=30)
-                    await asyncio.wait_for(guards.recover(page),timeout=10)
-                if self.run.cancel.is_set():task.state='Blocked';task.reason='Scan stopped by user.';break
-                if self.single_pass:
-                    signature=await asyncio.wait_for(page.evaluate(MODULE_SIGNATURE),timeout=5)
-                    state=self.single_pass.enter(page.url,signature,self.action_before_signature,task.actions[-1] if task.actions else None,bool(self.action_before_url) and route_key(self.action_before_url)==route_key(page.url))
-                    if state=='duplicate':task.state='Duplicate';task.reason='Route or navigation state already exercised; no repeated functional checks.';self.emit();continue
-                else:
-                    identity=canonical(page.url)+'|'+hashlib.sha256((fingerprint or '').encode()).hexdigest()
-                    if identity in self.states:task.state='Duplicate';task.reason='This page/content was already checked.';self.emit();continue
-                    self.states.add(identity)
-                await self.app_map.observe(page,task.key)
-                functional_ok=await asyncio.wait_for(self.functional(page,task),timeout=20)
-                links=await asyncio.wait_for(self.menus(page),timeout=20)
-                if links is None:
-                    links=await asyncio.wait_for(page.evaluate(COLLECT),timeout=8)
-                self.record_links(task,page.url,links['links'])
-                # For route changes, future navigation starts from the destination URL.
-                base=Task(task.key,page.url,task.label,task.kind,task.actions if canonical(page.url)==canonical(task.url) else (),final_url=page.url,context_heading=await self.context_heading(page))
-                for action in links['actions']:
-                    target=self.add_action(base,action)
-                    self.app_map.connect(task.key,target,action['kind'])
-                if self.single_pass:
-                    # Complete local tab/module actions before moving to the next route.
-                    # Stable partition in one pass. Avoid removing each entry from the middle.
-                    current=route_key(page.url)
-                    local,other=deque(),deque()
-                    for candidate in self.queue:
-                        bucket=local if candidate.actions and route_key(candidate.url)==current else other
-                        bucket.append(candidate)
-                    local.extend(other)
-                    self.queue=local
-                task.state='Checking' if functional_ok else 'Blocked'
-                page_record={'url':safe_url(page.url),'title':await page.title(),'name':task.label,'kind':task.kind,'navigation_steps':len(task.actions)}
-                if functional_ok:
-                    from functional_reads import ReadChecks
-                    from functional_discovery import discover
-                    for label,operation,seconds in (
-                        ('Search, filters and pagination',lambda:ReadChecks(self,page,task).execute(),65),
-                        ('Visible field and control discovery',lambda:discover(self,page,task),30),
-                    ):
-                        if self.run.cancel.is_set() or page.is_closed() or route_key(page.url)!=route_key(task.final_url):
-                            task.reason='Some page checks were not reached because the browser state changed or the run stopped.';break
-                        self.run.progress('Functional controls',f'{task.label}: {label}',None)
-                        try:await asyncio.wait_for(operation(),timeout=seconds)
-                        except Exception as e:
-                            from browser_lifecycle import target_closed
-                            if target_closed(e) or self.browser_lost(page):raise
-                            reason=f'{label} exceeded its {seconds}-second budget.' if isinstance(e,TimeoutError) else f'{label} could not complete ({type(e).__name__}).'
-                            task.reason=reason
-                            self.run.add('Functional / Read controls',safe_url(task.final_url or task.url),'Read control exercise incomplete','Read-only probes complete safely',reason+' Remaining independent checks continue when the page is still safe.','Blocked',execution_failure=True,execution_reason='Timing or transport')
-                if functional_ok and not self.run.cancel.is_set() and not page.is_closed() and route_key(page.url)==route_key(task.final_url):
+                # Playwright evaluate and some context operations have no native timeout.
+                # Bound the whole page pass, not just navigation or click calls.
+                page_budget=max(1,min(int(self.run.config.get('page_timeout_seconds',1200)),self.time_limit-(time.monotonic()-self.started)))
+                async with asyncio.timeout(page_budget):
+                    self.action_before_url="";self.action_before_signature=""
+                    if page.url=='about:blank':
+                        # A replacement tab starts blank; only navigate to a known in-scope queued route.
+                        if not navigation_allowed(task.url,self.root):raise ValueError('Recovery route outside approved scope.')
+                        await page.goto(task.url,wait_until='domcontentloaded',timeout=25000)
+                        await self.ready(page)
+                    # Navigation itself is bounded except for the existing explicit login flow.
+                    fingerprint=await self.restore(page,task)
+                    self.run.current_steps.insert(0,{'number':1,'action':'Open discovered module','target':safe_url(page.url),'expected':'Module opens','actual':'Module opened','status':'Passed'})
+                    guards=getattr(self.audit,'guards',None)
+                    if guards:
+                        from interaction_guards import DIALOGS
+                        if await page.locator(DIALOGS).count():
+                            if getattr(self.audit,'full_audit',True):
+                                await asyncio.wait_for(self.audit.analyze(page,'dialog-'+task.key+'-desktop'),timeout=30)
+                        await asyncio.wait_for(guards.recover(page),timeout=10)
+                    if self.run.cancel.is_set():task.state='Blocked';task.reason='Scan stopped by user.';break
+                    if self.single_pass:
+                        signature=await asyncio.wait_for(page.evaluate(MODULE_SIGNATURE),timeout=5)
+                        state=self.single_pass.enter(page.url,signature,self.action_before_signature,task.actions[-1] if task.actions else None,bool(self.action_before_url) and route_key(self.action_before_url)==route_key(page.url))
+                        if state=='duplicate':task.state='Duplicate';task.reason='Route or navigation state already exercised; no repeated functional checks.';self.emit();continue
+                    else:
+                        identity=canonical(page.url)+'|'+hashlib.sha256((fingerprint or '').encode()).hexdigest()
+                        if identity in self.states:task.state='Duplicate';task.reason='This page/content was already checked.';self.emit();continue
+                        self.states.add(identity)
                     await self.app_map.observe(page,task.key)
-                    # A late link still passes through the original scope and queue limits.
-                    try:
-                        late=await asyncio.wait_for(page.evaluate(COLLECT),timeout=2)
-                    except Exception:
-                        self.app_map.failures+=1
-                    else:
-                        known={item['url'] for item in links['links']}
-                        self.record_links(task,page.url,[item for item in late['links'] if item['url'] not in known])
-                    if self.single_pass and not self.run.cancel.is_set() and route_key(page.url)==route_key(task.final_url):
-                        await self.single_pass.on_page(page)
-                        ledger=[r for _,_,r in self.single_pass.entries.values() if r['key'] in self.single_pass.by_route.get(route_key(task.final_url),[])]
-                        if any(r['status'] in ('Blocked','Waiting','Running','Needs Review') for r in ledger):task.reason=task.reason or 'Some document cases remain blocked or need verification; see single-pass.json.'
-                if getattr(self.audit,'full_audit',True) and not self.run.cancel.is_set():
-                    for label,operation,seconds in (
-                        ('Desktop evidence',lambda:self.audit.analyze(page,f'page-{task.key}-desktop'),30),
-                        ('Accessibility',lambda:self.audit.axe(page),25),
-                        ('Screen sizes',lambda:self.layout_current(page,task),90),
-                    ):
-                        if self.run.cancel.is_set() or page.is_closed() or canonical(page.url)!=canonical(task.final_url):break
-                        self.run.progress('Optional audit',f'{task.label}: {label}',None)
-                        try:await asyncio.wait_for(operation(),timeout=seconds)
-                        except Exception as e:self.run.add('Quality / Coverage',safe_url(task.final_url or task.url),label+' incomplete','Optional audit completes',type(e).__name__+'; functional results retained.','Blocked')
-                if self.browser_lost(page):
-                    from browser_lifecycle import BrowserInterrupted
-                    raise BrowserInterrupted("Testing tab lost before the page pass finished.")
-                if functional_ok:
-                    if self.run.cancel.is_set():task.state='Blocked';task.reason='Stopped before the page pass finished.'
-                    else:
-                        task.state='Checked';self.visited.append(task);self.run.pages.append(page_record)
-                self.run.discovery['pages_visited']=len(self.visited);self.emit();self.run.save()
+                    # A slow form, menu, document workflow or API must not starve responsive checks.
+                    if getattr(self.audit,'full_audit',True) and not self.run.cancel.is_set():
+                        await self.layout_current(page,task)
+                    if self.run.cancel.is_set():task.state='Blocked';task.reason='Stopped during screen-size checks.';break
+                    if self.browser_lost(page):
+                        from browser_lifecycle import BrowserInterrupted
+                        raise BrowserInterrupted('Testing tab lost during screen-size checks.')
+                    if canonical(page.url)!=canonical(task.final_url):
+                        raise ValueError('Page navigated during screen-size checks; remaining checks cannot be attributed to this page.')
+                    self.run.progress('Functional controls',f'{task.label}: checking page content and validation',None)
+                    try:functional_ok=await asyncio.wait_for(self.functional(page,task),timeout=20)
+                    except Exception as e:
+                        from browser_lifecycle import target_closed
+                        if target_closed(e) or self.browser_lost(page):raise
+                        functional_ok=False;task.reason='Basic functional probe incomplete: '+type(e).__name__
+                        self.run.add('Functional / Page',safe_url(task.final_url or task.url),'Basic page probe incomplete','Page content checks complete',task.reason,'Blocked')
+                    self.run.progress('Discovery',f'{task.label}: collecting navigation links and menus',None)
+                    try:links=await asyncio.wait_for(self.menus(page),timeout=20)
+                    except Exception as e:
+                        from browser_lifecycle import target_closed
+                        if target_closed(e) or self.browser_lost(page):raise
+                        self.run.add('Discovery',safe_url(page.url),'Menu discovery incomplete','Navigation controls are collected','Menu probe did not complete ('+type(e).__name__+'); direct link collection will continue.','Blocked')
+                        links=None
+                    if links is None:
+                        links=await asyncio.wait_for(page.evaluate(COLLECT),timeout=8)
+                    self.record_links(task,page.url,links['links'])
+                    # For route changes, future navigation starts from the destination URL.
+                    base=Task(task.key,page.url,task.label,task.kind,task.actions if canonical(page.url)==canonical(task.url) else (),final_url=page.url,context_heading=await self.context_heading(page))
+                    for action in links['actions']:
+                        target=self.add_action(base,action)
+                        self.app_map.connect(task.key,target,action['kind'])
+                    if self.single_pass:
+                        # Complete local tab/module actions before moving to the next route.
+                        # Stable partition in one pass. Avoid removing each entry from the middle.
+                        current=route_key(page.url)
+                        local,other=deque(),deque()
+                        for candidate in self.queue:
+                            bucket=local if candidate.actions and route_key(candidate.url)==current else other
+                            bucket.append(candidate)
+                        local.extend(other)
+                        self.queue=local
+                    task.state='Checking' if functional_ok else 'Blocked'
+                    page_record={'url':safe_url(page.url),'title':await page.title(),'name':task.label,'kind':task.kind,'navigation_steps':len(task.actions)}
+                    if functional_ok:
+                        from functional_reads import ReadChecks
+                        from functional_discovery import discover
+                        for label,operation,seconds in (
+                            ('Search, filters and pagination',lambda:ReadChecks(self,page,task).execute(),65),
+                            ('Visible field and control discovery',lambda:discover(self,page,task),30),
+                        ):
+                            if self.run.cancel.is_set() or page.is_closed() or route_key(page.url)!=route_key(task.final_url):
+                                task.reason='Some page checks were not reached because the browser state changed or the run stopped.';break
+                            self.run.progress('Functional controls',f'{task.label}: {label}',None)
+                            try:await asyncio.wait_for(operation(),timeout=seconds)
+                            except Exception as e:
+                                from browser_lifecycle import target_closed
+                                if target_closed(e) or self.browser_lost(page):raise
+                                reason=f'{label} exceeded its {seconds}-second budget.' if isinstance(e,TimeoutError) else f'{label} could not complete ({type(e).__name__}).'
+                                task.reason=reason
+                                self.run.add('Functional / Read controls',safe_url(task.final_url or task.url),'Read control exercise incomplete','Read-only probes complete safely',reason+' Remaining independent checks continue when the page is still safe.','Blocked',execution_failure=True,execution_reason='Timing or transport')
+                    if functional_ok and not self.run.cancel.is_set() and not page.is_closed() and route_key(page.url)==route_key(task.final_url):
+                        await self.app_map.observe(page,task.key)
+                        # A late link still passes through the original scope and queue limits.
+                        try:
+                            late=await asyncio.wait_for(page.evaluate(COLLECT),timeout=2)
+                        except Exception:
+                            self.app_map.failures+=1
+                        else:
+                            known={item['url'] for item in links['links']}
+                            self.record_links(task,page.url,[item for item in late['links'] if item['url'] not in known])
+                        if self.single_pass and not self.run.cancel.is_set() and route_key(page.url)==route_key(task.final_url):
+                            await self.single_pass.on_page(page)
+                            ledger=[r for _,_,r in self.single_pass.entries.values() if r['key'] in self.single_pass.by_route.get(route_key(task.final_url),[])]
+                            if any(r['status'] in ('Blocked','Waiting','Running','Needs Review') for r in ledger):task.reason=task.reason or 'Some document cases remain blocked or need verification; see single-pass.json.'
+                    if getattr(self.audit,'full_audit',True) and not self.run.cancel.is_set():
+                        for label,operation,seconds in (
+                            ('Desktop evidence',lambda:self.audit.analyze(page,f'page-{task.key}-desktop'),30),
+                            ('Accessibility',lambda:self.audit.axe(page),25),
+                        ):
+                            if self.run.cancel.is_set() or page.is_closed() or canonical(page.url)!=canonical(task.final_url):break
+                            self.run.progress('Optional audit',f'{task.label}: {label}',None)
+                            try:await asyncio.wait_for(operation(),timeout=seconds)
+                            except Exception as e:self.run.add('Quality / Coverage',safe_url(task.final_url or task.url),label+' incomplete','Optional audit completes',type(e).__name__+'; functional results retained.','Blocked')
+                    if self.browser_lost(page):
+                        from browser_lifecycle import BrowserInterrupted
+                        raise BrowserInterrupted("Testing tab lost before the page pass finished.")
+                    if functional_ok:
+                        if self.run.cancel.is_set():task.state='Blocked';task.reason='Stopped before the page pass finished.'
+                        else:
+                            task.state='Checked';self.visited.append(task);self.run.pages.append(page_record)
+                    self.run.discovery['pages_visited']=len(self.visited)
             except MissingPage as e:
                 task.state='Failed' if e.confirmed else 'Blocked';task.reason='Page still not found after one refresh retry. '+str(e)
                 self.emit()
@@ -556,16 +591,22 @@ class Explorer:
                 if target_closed(e) or isinstance(e,BrowserInterrupted) or self.browser_lost(page):
                     task.state='Blocked';task.reason='Testing tab closed or crashed during this page; no interrupted operation was replayed.'
                     self.run.add('Browser / Execution',safe_url(task.url),'Page execution interrupted','Testing tab remains available',task.reason,'Blocked',execution_failure=True,execution_reason='Timing or transport')
-                    self.emit();self.run.save()
+                    self.emit()
                     if not self.browser_lost(page):
                         self.reason=task.reason
                         if hasattr(self.audit,'mark_interrupted'):self.audit.mark_interrupted(task.reason)
                         break
                     continue
-                task.state='Blocked';task.reason=str(e)[:250]
-                self.run.add('Navigation',safe_url(task.url),'Could not open page or module','The discovered page/module is accessible',task.label+': '+str(e)[:250],'Blocked',execution_failure=isinstance(e,TimeoutError),execution_reason='Timing or transport' if isinstance(e,TimeoutError) else '');self.emit()
+                task.state='Blocked';task.reason='Page execution deadline exceeded; uncertain operations were not replayed.' if isinstance(e,TimeoutError) else str(e)[:250]
+                self.run.add('Navigation',safe_url(task.url),'Could not open page or module','The discovered page/module is accessible',task.label+': '+task.reason,'Blocked',execution_failure=isinstance(e,TimeoutError),execution_reason='Timing or transport' if isinstance(e,TimeoutError) else '');self.emit()
             finally:
                 self.run.performance.page(task,page_started)
+                # Snapshot after every terminal page outcome, including timeouts and duplicates.
+                if task.state=='Checking':task.state='Blocked';task.reason='Page pass interrupted before verification.'
+                self.emit();self.run.save()
+                from model import atomic_json,redact,now
+                atomic_json(self.run.path/'execution-checkpoint.json',redact({'saved_at':now(),'completed_page_ids':[t.key for t in self.visited],'remaining_page_ids':[t.key for t in self.queue],'coverage':self.run.coverage}))
+                if hasattr(self.audit,'save_session') and not self.run.cancel.is_set() and not self.browser_lost(page):await self.audit.save_session()
         if self.queue:
             reason='Scan stopped by user.' if self.run.cancel.is_set() else self.reason or 'Page, time or navigation safety limit reached.'
             self.reason=self.reason or reason
@@ -575,46 +616,102 @@ class Explorer:
         self.emit()
         self.run.current_module='';self.run.current_page_id=''
     async def layout_current(self,page,task):
-        """Finish the current module's screen sizes in place; never revisit its URL."""
+        """Probe each viewport independently, in-place, before slow functional workflows."""
         if not self.audit.viewports or task.key in self.inline_layouts:return
         self.inline_layouts.add(task.key)
+        counts={'planned':len(self.audit.viewports),'checked':0,'blocked':0}
+        self.layout_counts[task.key]=counts
+        details=[{'width':w,'height':h,'status':'Not run','reason':'Viewport not reached.'} for w,h in self.audit.viewports]
+        self.layout_details[task.key]=details
         if self.resize_navigation:
             self.layout_states[task.key]='Not completed';self.layout_blocked+=1
+            counts['blocked']=counts['planned']
+            for item in details:item.update(status='Blocked',reason='Previous resize caused navigation; sweep withheld.')
             self.run.add('Responsive',safe_url(task.final_url or task.url),'Screen sizes not repeated','Screen resizing does not repeatedly reload the target app','An earlier resize caused the target application to navigate/reload. Further screen-size sweeps were held back; other module checks continue.','Blocked')
-            return
+            self.emit();return
         self.layout_states[task.key]='Checking'
-        self.run.progress('Screen sizes',f'{task.label}: checking screen sizes before the next module',None)
-        complete=True
+        self.run.progress('Screen sizes',f'{task.label}: checking screen sizes before functional workflows',None)
+        original=dict(page.viewport_size or {'width':1440,'height':900})
+        document=self.audit.documents.get(page,{}).get('sequence')
+        original_url=canonical(page.url)
+        sizes=list(self.audit.viewports)
+        def same_document():
+            return canonical(page.url)==original_url and self.audit.documents.get(page,{}).get('sequence')==document
         try:
-            sizes=list(self.audit.viewports)
-            breakpoints=await page.evaluate(r'''() => {const out=[];for(const s of document.styleSheets){try{for(const r of s.cssRules||[]){if(r.media)for(const m of r.conditionText.matchAll(/(?:min|max)-width:\s*(\d+)px/g))out.push(Number(m[1]))}}catch{}}return [...new Set(out)].filter(w=>w>=320&&w<=2560).slice(0,4)}''')
-            sizes.extend((width,900) for base in breakpoints for width in (base-1,base,base+1))
-            document=self.audit.documents.get(page,{}).get('sequence')
-            for width,height in dict.fromkeys(sizes):
-                if self.run.cancel.is_set() or time.monotonic()-self.started>=self.time_limit:complete=False;break
-                self.run.progress('Screen sizes',f'{task.label}: checking {width} × {height}',None)
-                await page.set_viewport_size({'width':width,'height':height});await self.ready(page)
-                if self.audit.documents.get(page,{}).get('sequence')!=document:
-                    self.resize_navigation=True
-                    self.active_base=canonical(page.url);self.active_actions=()
-                    raise ValueError('The target application navigated/reloaded while resizing. Remaining widths were stopped to avoid repeatedly reloading this module.')
-                await self.check_page(page)
-                await self.audit.analyze(page,f'page-{task.key}-{width}x{height}')
-                self.layout_samples+=1
-            if complete:self.layout_checked+=1;self.layout_states[task.key]='Done'
-            else:self.layout_states[task.key]='Not completed'
-        except Exception as e:
-            self.layout_blocked+=1
-            self.layout_states[task.key]='Not completed'
-            self.run.add('Responsive',safe_url(task.final_url or task.url),'Screen-size check incomplete','The current module can be resized without leaving it',str(e)[:350],'Blocked')
+            # CSS breakpoint discovery is optional; it must never suppress the standard sizes.
+            try:
+                breakpoints=await asyncio.wait_for(page.evaluate(r'''() => {const out=[];for(const s of document.styleSheets){try{for(const r of s.cssRules||[]){if(r.media)for(const m of r.conditionText.matchAll(/(?:min|max)-width:\s*(\d+)px/g))out.push(Number(m[1]))}}catch{}}return [...new Set(out)].filter(w=>w>=320&&w<=2560).slice(0,4)}'''),timeout=3)
+                sizes.extend((width,900) for base in breakpoints for width in (base-1,base,base+1))
+            except Exception as e:
+                from browser_lifecycle import target_closed
+                if target_closed(e) or self.browser_lost(page):raise
+            sizes=list(dict.fromkeys(sizes));counts['planned']=len(sizes)
+            details[:]=[{'width':w,'height':h,'status':'Not run','reason':'Viewport not reached.'} for w,h in sizes]
+            for item in details:
+                width,height=item['width'],item['height']
+                remaining=self.time_limit-(time.monotonic()-self.started)
+                if self.run.cancel.is_set() or remaining<=0:break
+                if not same_document():
+                    self.resize_navigation=True;break
+                self.active_viewport={'page_id':task.key,'page':task.label,'width':width,'height':height,'index':counts['checked']+counts['blocked']+1,'total':len(sizes)}
+                self.run.current_viewport={'width':width,'height':height}
+                item.update(status='Checking',reason='Viewport inspection in progress.')
+                self.run.progress('Screen sizes',f'{task.label}: checking {width} × {height} ({self.active_viewport["index"]}/{len(sizes)})',None)
+                self.emit()
+                try:
+                    # Per-viewport deadline instead of a single 90-second limit for all sizes.
+                    async with asyncio.timeout(min(30,remaining)):
+                        await page.set_viewport_size({'width':width,'height':height})
+                        # Let resize handlers/layout/transition frames run. Do not wait on unrelated
+                        # perpetual background XHR, carousels or rotating page text for every size.
+                        await asyncio.sleep(.55)
+                        if not same_document():raise ValueError('The target application navigated/reloaded while resizing.')
+                        measured=await asyncio.wait_for(page.evaluate('() => ({width:innerWidth,height:innerHeight})'),timeout=3)
+                        if measured!={'width':width,'height':height}:raise ValueError(f'Viewport not applied: requested {width}x{height}; measured {measured}.')
+                        await self.check_page(page)
+                        await self.audit.analyze(page,f'page-{task.key}-{width}x{height}-viewport')
+                        if not same_document():raise ValueError('The target application navigated/reloaded while checking this size.')
+                    counts['checked']+=1;self.layout_samples+=1
+                    item.update(status='Checked',reason='Viewport applied and inspected; see recorded outcomes.')
+                except Exception as e:
+                    from browser_lifecycle import target_closed
+                    if target_closed(e) or self.browser_lost(page):raise
+                    counts['blocked']+=1
+                    item.update(status='Blocked',reason=str(e)[:250] or type(e).__name__)
+                    self.run.add('Responsive',safe_url(task.final_url or task.url),'Screen-size check incomplete','The requested viewport is applied and inspected',f'{width} × {height}: '+(str(e)[:250] or type(e).__name__), 'Blocked')
+                    if not same_document():
+                        self.resize_navigation=True;self.active_base=canonical(page.url);self.active_actions=();break
+                finally:
+                    self.emit()
         finally:
-            if not page.is_closed():
-                await page.set_viewport_size({'width':1440,'height':900});await self.ready(page)
-        self.emit()
+            # Count unattempted sizes too, without treating them as passed or executed.
+            counts['blocked']=counts['planned']-counts['checked']
+            for item in details:
+                if item['status'] in ('Not run','Checking'):item.update(status='Blocked',reason='Stopped, interrupted, navigation changed or scan budget reached before this viewport was verified.')
+            if counts['checked']==counts['planned']:
+                self.layout_checked+=1;self.layout_states[task.key]='Done'
+            else:
+                self.layout_blocked+=1;self.layout_states[task.key]='Not completed'
+                self.run.add('Responsive',safe_url(task.final_url or task.url),'Screen-size sweep incomplete','All planned screen sizes are inspected',f"{counts['checked']} of {counts['planned']} checked; {counts['blocked']} not completed. Remaining checks were not reported as passed.",'Blocked')
+            self.active_viewport=None
+            if not self.browser_lost(page):
+                try:
+                    await asyncio.wait_for(page.set_viewport_size(original),timeout=5)
+                    await asyncio.sleep(.35)
+                    if not same_document():
+                        self.resize_navigation=True;self.active_base=canonical(page.url);self.active_actions=()
+                except Exception as e:
+                    self.run.add('Responsive',safe_url(task.final_url or task.url),'Desktop viewport restoration incomplete','Original viewport is restored before functional testing',str(e)[:250] or type(e).__name__,'Blocked')
+                    # Do not perform functional controls at an unverified viewport.
+                    self.emit();self.run.save()
+                    raise
+            self.run.current_viewport=original
+            self.emit()
+            self.run.save()
     async def layouts(self,page):
         """Finalize coverage only. Module sweeps already ran inline; no second pass."""
         if not self.audit.viewports:return
-        remaining=len(self.visited)-self.layout_checked-self.layout_blocked
+        remaining=sum(self.layout_states.get(t.key) not in ('Done','Not completed') for t in self.visited)
         if remaining>0:
             self.run.add('Responsive','Coverage','Screen sizes still waiting','Discovered pages receive screen-size checks or a stated limit',f'{remaining} pages did not complete the screen-size sweep before cancellation or the time limit. No page was revisited or refreshed to repeat the sweep.','Blocked')
         self.emit()

@@ -65,6 +65,7 @@ class SinglePass:
     def publish(self):
         data=self.run.discovery['single_pass'];data['routes']=sorted(ledger_url(u) for u in self.routes);data['document_cases']=[row for _,_,row in self.entries.values()]
         atomic_json(self.run.path/'single-pass.json',redact(data))
+        self.run.event('single_pass_cases',cases=redact(data['document_cases']))
     def pending_routes(self):return list(self.page_urls.values())
     def enter(self,url,signature,before_signature,action=None,same_route=False):
         route=route_key(url);key=(route,signature)
@@ -97,8 +98,9 @@ class SinglePass:
                 from functional_actions import FunctionalActions
                 await asyncio.wait_for(FunctionalActions(self.audit,{'functional':[item]}).execute(),timeout=min(remaining,180,max(60,30+10*len(item.get('steps',[])))))
             cases=self.run.discovery.get('executed_cases',[])[before:]
-            status=cases[0].get('status') if cases else 'Blocked'
-            row.update(status=status if status in ('Passed','Failed','Blocked','Needs Review','Skipped') else 'Blocked',reason='See recorded workflow evidence.' if cases else 'No executable case result recorded.',case_ids=[c['id'] for c in cases])
+            from report_coverage import workflow_outcome
+            status,reason=workflow_outcome(cases)
+            row.update(status=status,reason=reason,case_ids=[c['id'] for c in cases])
         except Exception as exc:
             row.update(status='Blocked',reason='Case budget exceeded; no uncertain write is replayed.' if isinstance(exc,TimeoutError) else 'Execution interrupted: '+type(exc).__name__)
             # A cancelled case is never shown as a verified success or retried blindly.
@@ -135,5 +137,5 @@ class SinglePass:
             if not allow_api or self.run.cancel.is_set():break
             await self.run_case(key)
         for _,_,row in self.entries.values():
-            if row['status']=='Waiting':row.update(status='Blocked',reason='Page not reached, changed route, scan stopped or coverage budget reached. No test result inferred.')
+            if row['status'] in ('Waiting','Running'):row.update(status='Blocked',reason='Page not reached, execution interrupted or coverage budget reached. No test result inferred; uncertain writes are not replayed.')
         self.publish()

@@ -1,0 +1,9 @@
+Stage 1 targeted validation, 18 December 2026
+Environment: Linux, Python 3.13.5, system Chromium. Not the user's Windows target.
+Python compileall: passed
+JavaScript node --check web/app.js: passed
+Final pytest batch: 78 passed, 17 skipped in 37.25s
+New tests: 5 passed (isolated browser process close/relaunch using in-memory content; page deadline; pause/cancel; watchdog mock; partial PDF/XLSX recovery).
+Managed Chromium live HTTP integration tests skipped; Chromium navigation in this environment blocked by administrator. No live target or AI API key requests performed. No Windows EXE build performed.
+
+Stage 1.1 follow-up: Python compileall passed; targeted regression: 28 passed, 15 skipped (26.41 s). Native permission fixture navigation was blocked by browser policy; see STAGE1_PERMISSION_UPDATE.md.

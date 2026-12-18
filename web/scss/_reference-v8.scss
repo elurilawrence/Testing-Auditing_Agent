@@ -1,0 +1,107 @@
+
+    @media screen {
+      html[data-theme=dark] {
+        --pill-rest: #100d10;
+        --pill-active: radial-gradient(ellipse at 14% 35%, #b99aaf 0%, #8d7185 19%, #483542 43%, #191219 75%, #100d10 100%);
+        --card-rest: linear-gradient(155deg, #171317, #0d0b0e);
+        --card-active: radial-gradient(ellipse at 8% 0%, #98798e 0%, #594350 25%, #241b23 58%, #100d10 100%);
+        --control-ink: #f5edf3
+      }
+
+      html[data-theme=light] {
+        --pill-rest: #eee8ec;
+        --pill-active: linear-gradient(105deg, #c8a9be, #e5d5e0 55%, #f5eff3);
+        --card-rest: #f7f2f5;
+        --card-active: linear-gradient(120deg, #d9c2d2, #f7f2f5 75%);
+        --control-ink: #342630
+      }
+
+      html[data-theme] button:is(.primary, .secondary, .theme-btn, .iconbtn) {
+        background: var(--pill-rest);
+        border: 1px solid transparent;
+        border-radius: 999px;
+        box-shadow: none;
+        color: var(--control-ink);
+        font-weight: 500;
+        filter: none
+      }
+
+      html[data-theme] button.primary,
+      html[data-theme] button:is(.secondary, .theme-btn, .iconbtn).active,
+      html[data-theme] button[aria-pressed=true] {
+        background: var(--pill-active);
+        border-color: transparent;
+        color: var(--control-ink);
+        box-shadow: none
+      }
+
+      html[data-theme] button:is(.primary, .secondary, .theme-btn, .iconbtn):hover:not(:disabled) {
+        background: var(--pill-active);
+        filter: none;
+        transform: none
+      }
+
+      html[data-theme] button:is(.primary, .secondary, .theme-btn, .iconbtn):active:not(:disabled) {
+        transform: scale(.96)
+      }
+
+      html[data-theme] button.nav.active {
+        background: var(--pill-active);
+        border-radius: 10px;
+        box-shadow: none;
+        border-color: transparent
+      }
+
+      html[data-theme] .module-choice,
+      html[data-theme] .module-choice:has(input:not(:checked)) {
+        background: var(--card-rest);
+        opacity: 1;
+        border: 1px solid #a5839b25;
+        box-shadow: none;
+        border-radius: 14px
+      }
+
+      html[data-theme] .module-choice:has(input:checked) {
+        background: var(--card-active);
+        border-color: #a5839b40;
+        box-shadow: none
+      }
+
+      html[data-theme] .module-choice:hover {
+        border-color: #a5839b70
+      }
+
+      html[data-theme] .module-choice .tileicon {
+        background: transparent;
+        box-shadow: none;
+        border: 0;
+        color: var(--control-ink)
+      }
+
+      html[data-theme=dark] .glass,
+      html[data-theme=dark] .stat {
+        background: var(--card-rest);
+        border: 1px solid #ffffff20;
+        box-shadow: none
+      }
+
+      html[data-theme=dark] .stat:first-child {
+        background: radial-gradient(ellipse at 65% 0%, #715767 0%, #352832 35%, #100d10 80%)
+      }
+
+      html[data-theme=dark] .stat:after {
+        display: none
+      }
+
+      html[data-theme] .row-actions button {
+        border-radius: 999px;
+        background: var(--pill-rest);
+        color: var(--control-ink);
+        box-shadow: none
+      }
+
+      html[data-theme] .row-actions button:hover {
+        background: var(--pill-active)
+      }
+    }
+  

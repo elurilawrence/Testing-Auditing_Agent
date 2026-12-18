@@ -1,10 +1,10 @@
 """Functional bug tracker: native Excel checkboxes, dark open rows, green resolved rows."""
 from pathlib import Path
-import os,tempfile,textwrap,zipfile,xml.etree.ElementTree as ET
+import os,tempfile,textwrap,zipfile,hashlib,json,xml.etree.ElementTree as ET
 from functional_report import functional_rows,HEADERS
 
 FILENAME='AuditPilot_Report.xlsx'
-LAYOUT='AuditPilot tracker v3'
+LAYOUT='AuditPilot tracker v4 coverage'
 NS={'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
 
 def existing_rows(path):
@@ -28,13 +28,13 @@ def existing_rows(path):
         if not header:raise ValueError('Not a recognized AuditPilot functional report.')
         return rows
 
-def write_tracker(rows,path,partial=False):
+def write_tracker(rows,path,partial=False,result=None):
     import xlsxwriter
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
     fd,tmp=tempfile.mkstemp(prefix='.auditpilot-',suffix='.xlsx',dir=path.parent);os.close(fd)
     try:
         with xlsxwriter.Workbook(tmp,{'strings_to_formulas':False,'strings_to_urls':False}) as w:
-            w.set_properties({'title':'AuditPilot Functional Bug Report','comments':LAYOUT})
+            w.set_properties({'title':'AuditPilot Functional Bug Report','comments':LAYOUT+(' '+fingerprint(result) if result is not None else '')})
             s=w.add_worksheet('Functional Bugs');s.hide_gridlines(2);s.set_zoom(85)
             def fmt(**kw):return w.add_format({'font_name':'Calibri','font_size':11,'font_color':'#F3F5F4','bg_color':'#202322','valign':'vcenter',**kw})
             title=fmt(bold=True,font_size=21);label=fmt(font_size=11,font_color='#C2CCC7');metric=fmt(font_size=20,bold=True,align='left');fixed=fmt(font_size=20,bold=True,font_color='#43D18B',align='left')
@@ -56,7 +56,7 @@ def write_tracker(rows,path,partial=False):
             s.merge_range('D4:E4','',metric);s.write_formula('D4','=A4-C4',metric,n-done);s.set_row(3,32)
             s.merge_range('A5:E5','',progress);s.write_formula('A5','=IFERROR(C4/A4,0)',progress,done/n if n else 0);s.set_row(4,24)
             s.conditional_format('A5',{'type':'data_bar','bar_color':'#238B61','min_type':'num','min_value':0,'max_type':'num','max_value':1,'bar_solid':True})
-            s.merge_range('A6:E6','Partial run — only recorded defects are included.' if partial else 'Recorded functional defects only  •  Native Excel checkboxes (older versions may show TRUE/FALSE)',note);s.set_row(5,22)
+            s.merge_range('A6:E6','Partial run — see other sheets for all checks and coverage gaps.' if partial else 'Functional bug groups only. See All checks, Failed checks and Coverage inventory for the complete recorded scope.',note);s.set_row(5,22)
             for col,h in enumerate((*HEADERS,'Status')):s.write(6,col,h,head)
             s.set_row(6,30);s.freeze_panes(first,0);s.autofilter(6,0,max(first,last),4)
             for index,record in enumerate(rows,first):
@@ -71,9 +71,52 @@ def write_tracker(rows,path,partial=False):
                     s.conditional_format(first,c,last,c,{'type':'formula','criteria':f'=$E{start}=TRUE','format':shade})
             else:s.merge_range('A8:E8','No functional errors identified in the executed test cases. This does not establish complete application coverage.',note);s.set_row(7,34)
             s.set_landscape();s.fit_to_pages(1,0);s.repeat_rows(6);s.set_paper(9)
+            if result is not None:add_coverage_sheets(w,result,rows)
         os.replace(tmp,path);return path
     finally:
         if os.path.exists(tmp):os.unlink(tmp)
+
+def fingerprint(result):
+    from report_coverage import check_rows,coverage_rows
+    return hashlib.sha256(json.dumps([list(check_rows(result)),coverage_rows(result),result.get('state'),result.get('run_id')],ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+
+def workbook_current(path,result=None):
+    try:
+        with zipfile.ZipFile(path) as z:
+            core=z.read('docProps/core.xml');return LAYOUT.encode() in core and b'Coverage inventory' in z.read('xl/workbook.xml') and (result is None or fingerprint(result).encode() in core)
+    except (OSError,KeyError,zipfile.BadZipFile):return False
+
+def add_coverage_sheets(w,result,bugs):
+    from report_coverage import CHECK_HEADERS,GAP_HEADERS,check_rows,coverage_rows,counts
+    head=w.add_format({'bold':True,'bg_color':'#195C3B','font_color':'#FFFFFF','text_wrap':True,'valign':'vcenter'})
+    body=w.add_format({'text_wrap':True,'valign':'top','font_color':'#20352B','bg_color':'#F3F7F5'})
+    title=w.add_format({'bold':True,'font_size':16,'font_color':'#195C3B'})
+    styles={k:w.add_format({'text_wrap':True,'valign':'top','bold':True,'font_color':fg,'bg_color':bg}) for k,fg,bg in [('Passed','#135A36','#E5F5EA'),('Failed','#9C2529','#FCE9E8'),('Needs Review','#795500','#FFF1CC'),('Blocked','#795500','#FFF1CC'),('Skipped','#455361','#E5E9ED')]}
+    def sheet(name,headers,rows,widths,status_col=None):
+        s=w.add_worksheet(name);s.hide_gridlines(2);s.freeze_panes(1,0);s.set_row(0,30)
+        for i,width in enumerate(widths):s.set_column(i,i,width)
+        s.write_row(0,0,headers,head)
+        n=0
+        for n,row in enumerate(rows,1):
+            height=1
+            for i,v in enumerate(row):
+                v=str(v or '')[:32767];s.write_string(n,i,v,styles.get(v,body) if i==status_col else body)
+                height=max(height,sum(max(1,len(textwrap.wrap(line,max(8,widths[i]-5)))) for line in v.split('\n')))
+            s.set_row(n,min(409,max(30,height*15+6)))
+        s.autofilter(0,0,max(1,n),len(headers)-1)
+        return s
+    all_rows=list(check_rows(result));inventory=coverage_rows(result)
+    widths=[18,25,38,44,17,15,53,62,28,30,50,33,30,36,55,50]
+    sheet('All checks',CHECK_HEADERS,all_rows,widths,4)
+    sheet('Failed checks',CHECK_HEADERS,[r for r in all_rows if r[4]=='Failed'],widths,4)
+    sheet('Unchecked and review',CHECK_HEADERS,[r for r in all_rows if r[4] not in ('Passed','Failed')],widths,4)
+    sheet('Coverage inventory',GAP_HEADERS,inventory,[26,23,55,40,24,75,40],4)
+    summary=w.add_worksheet('Run summary');summary.hide_gridlines(2);summary.set_column('A:A',36);summary.set_column('B:B',22);summary.set_column('C:C',85)
+    summary.write('A1','AuditPilot | Run summary',title);summary.write_row('A3',['Metric','Count / value','Meaning'],head)
+    c=counts(result);items=[('Recorded checks',len(all_rows),'Includes all five outcomes; not a count of all possible test cases.')]+[(status,count,'Recorded check outcome; not additional coverage inventory.') for status,count in c.items()]+[('Confirmed functional bug groups',len(bugs),'Original bug tracker only; developer checkboxes do not indicate automated retest.'),('Inventory entries',len(inventory),'Separate from recorded checks; overlapping scopes must not be added to test totals.'),('Run status',result.get('state','Unknown'),'No complete application coverage is claimed.'),('Run ID',result.get('run_id','Unknown'),'Evidence references are relative to the saved run.')]
+    for i,row in enumerate(items,3):
+        summary.write_row(i,0,row,body);summary.set_row(i,32)
+
 
 def generate(result,folder):
     rows=functional_rows(result.get('checks',[]));path=Path(folder)/FILENAME
@@ -82,14 +125,14 @@ def generate(result,folder):
         old={tuple(r[1:4]):r[4] for r in existing_rows(path)}
         rows=[r+[old.get(tuple(r[1:4]),False)] for r in rows]
     partial=any(x in str(result.get('state','')).lower() for x in ('partial','cancel','interrupt'))
-    return write_tracker(rows,path,partial=partial)
+    return write_tracker(rows,path,partial=partial,result=result)
 
 def recover(folder):
     from report_task import read_results
     from execution_diagnostics import save
     result=read_results(folder);save(result,folder)
     existing=Path(folder)/FILENAME
-    return existing if existing.is_file() else generate(result,folder)
+    return existing if workbook_current(existing,result) else generate(result,folder)
 
 def reformat(source,destination):
     if Path(source).resolve()==Path(destination).resolve():raise ValueError('Choose a new output path to preserve the original workbook.')
