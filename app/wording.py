@@ -1,11 +1,7 @@
 """Developer-facing wording shared by the browser UI and exported reports."""
 STATUS={'Passed':'Passed','Failed':'Failed','Needs Review':'Check manually','Blocked':'Not tested','Skipped':'Skipped'}
 TITLES={
-<<<<<<< HEAD
  'Horizontal layout overflow':'Content width check',
-=======
- 'Horizontal layout overflow':'Content fits the screen',
->>>>>>> origin/main
  'Overlapping interactive controls':'Buttons or fields may overlap',
  'Viewport declaration':'Mobile screen settings',
  'Broken rendered image':'Image did not load',

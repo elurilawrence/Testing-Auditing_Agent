@@ -1,15 +1,9 @@
 'use strict';
-<<<<<<< HEAD
 const $=id=>document.getElementById(id);let key=document.querySelector('meta[name="csrf"]').content;
-const labels={'Passed':'Passed','Failed':'Failed','Needs Review':'Check manually','Blocked':'Not tested','Skipped':'Skipped','All outcomes':'All checks'};
+const labels={'Passed':'Passed','Failed':'Failed','Needs Review':'Check manually','Blocked':'Not tested','Skipped':'Skipped','All outcomes':'All checks','Blocked / skipped':'Blocked / skipped','Application bug':'Application bugs','Agent execution failure':'Agent execution failures','Other failed check':'Other failed checks'};
+let dashboardInitializing=true,restoringSaved=false;
 let state={checks:[],logs:[],coverage:{},api_results:[]},selected=null,lastCount=-1,lastRun='',fileSignature='',documentId='',projectId='',uploading=0,toastTimer,authSending=false,authLocalError='',downloadError='',downloading=false;
 async function api(path,data){const r=await fetch(path,{method:data?'POST':'GET',credentials:'same-origin',headers:data?{'Content-Type':'application/json','X-AuditPilot-Key':key}:{},body:data?JSON.stringify(data):undefined});const json=await r.json();if(!r.ok){const e=new Error(json.error||'Request failed');e.status=r.status;e.code=json.code;throw e;}return json;}
-=======
-const $=id=>document.getElementById(id),key=document.querySelector('meta[name="csrf"]').content;
-const labels={'Passed':'Passed','Failed':'Failed','Needs Review':'Check manually','Blocked':'Not tested','Skipped':'Skipped','All outcomes':'All checks'};
-let state={checks:[],logs:[],coverage:{},api_results:[]},selected=null,lastCount=-1,lastRun='',fileSignature='',documentId='',projectId='',uploading=0,toastTimer,authSending=false,authLocalError='';
-async function api(path,data){const r=await fetch(path,{method:data?'POST':'GET',credentials:'same-origin',headers:data?{'Content-Type':'application/json','X-AuditPilot-Key':key}:{},body:data?JSON.stringify(data):undefined});const json=await r.json();if(!r.ok)throw new Error(json.error||'Request failed');return json;}
->>>>>>> origin/main
 function error(message){$('error').textContent=message;$('error').hidden=!message;}
 function cell(row,text,cls){const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;row.append(td);return td;}
 function empty(body,text,cols=5){const tr=document.createElement('tr');cell(tr,text,'empty').colSpan=cols;body.append(tr);}
@@ -20,7 +14,7 @@ function renderRows(){
  const query=$('search').value.toLowerCase(),status=$('filter').value,area=$('area').value,body=$('checks');body.replaceChildren();let count=0;
  for(const c of state.checks){
   const title=c.display_title||c.title,category=c.display_category||c.category;
-  if(status!=='All outcomes'&&c.status!==status||area!=='All areas'&&category!==area||![c.module,c.module_name,title,category,c.actual].join(' ').toLowerCase().includes(query))continue;
+  if(status!=='All outcomes'&&c.status!==status&&c.execution_class!==status&&!(status==='Blocked / skipped'&&['Blocked','Skipped'].includes(c.status))||area!=='All areas'&&category!==area||![c.module,c.module_name,title,category,c.actual].join(' ').toLowerCase().includes(query))continue;
   const row=document.createElement('tr');row.tabIndex=0;if(c.id===selected)row.className='selected';
   const cls={'Passed':'passed','Failed':'failed','Needs Review':'review','Blocked':'blocked'}[c.status]||'';
   cell(row,(c.display_status||labels[c.status]||c.status)+' · '+c.id,'outcome '+cls);cell(row,category);cell(row,c.display_module||c.module);cell(row,title);cell(row,c.severity);
@@ -31,16 +25,10 @@ function renderRows(){
 }
 function details(c){
  selected=c.id;const box=$('detail');box.replaceChildren();const title=document.createElement('h3');title.textContent=c.id+' · '+(c.display_title||c.title);box.append(title);
-<<<<<<< HEAD
- for(const [label,value]of[['Result',c.display_status||labels[c.status]],['What should happen',c.expected],['What happened',c.actual],['Page / endpoint',c.module],['How certain is this?',c.confidence],['Expected result came from',c.expectation_source]]){
+ for(const [label,value]of[['Result',c.display_status||labels[c.status]],['What should happen',c.expected],['What happened',c.actual],['Page / endpoint',c.module],['How certain is this?',c.confidence],['Expected result came from',c.expectation_source],['Execution classification',c.execution_class],['Reason',c.execution_reason],['Next action',c.execution_next_action]]){
   if(!value)continue;const p=document.createElement('p'),b=document.createElement('strong');b.textContent=label+': ';p.append(b,document.createTextNode(value));box.append(p);
  }
  renderCaseDetails(box,c.test_case,c.layer,c.regression_status);
-=======
- for(const [label,value]of[['Result',c.display_status||labels[c.status]],['What should happen',c.expected],['What happened',c.actual],['How to investigate / fix',c.remediation],['Page / endpoint',c.module],['How certain is this?',c.confidence],['Expected result came from',c.expectation_source]]){
-  if(!value)continue;const p=document.createElement('p'),b=document.createElement('strong');b.textContent=label+': ';p.append(b,document.createTextNode(value));box.append(p);
- }
->>>>>>> origin/main
  for(const item of c.evidence||[]){const p=document.createElement('p');if(item.startsWith('evidence/')){const a=document.createElement('a');a.href='/api/file/'+item.split('/').map(encodeURIComponent).join('/');a.textContent='View evidence: '+item;p.append(a)}else p.textContent='Evidence: '+item;box.append(p);}renderRows();
 }
 function renderAreas(){
@@ -49,15 +37,11 @@ function renderAreas(){
  const box=$('area-summary');box.replaceChildren();
  for(const name of areas){const rows=state.checks.filter(c=>(c.display_category||c.category)===name),b=document.createElement('button');b.type='button';b.textContent=name+' · '+rows.length;b.title='Show results for '+name;b.className=$('area').value===name?'selected':'';b.addEventListener('click',()=>{$('area').value=name;renderRows();renderAreas()});box.append(b);}
 }
-<<<<<<< HEAD
 let coverageSignature='';
 function renderCoverage(){
  const signature=(state.run_id||'')+JSON.stringify([state.coverage,state.api_results,state.network_blocks,state.running]);if(signature===coverageSignature)return;coverageSignature=signature;
-=======
-function renderCoverage(){
->>>>>>> origin/main
  const cov=state.coverage||{};counter('pages-found',cov.pages_found||0);counter('pages-checked',cov.pages_checked||0);counter('pages-waiting',cov.pages_pending||0);counter('apis-found',cov.api_endpoints||0);
- $('coverage-summary').textContent=`${cov.pages_checked||0} checked · ${cov.pages_pending||0} waiting · ${cov.pages_blocked||0} could not open · ${cov.pages_failed||0} failed to open · ${cov.pages_refreshed||0} refreshed · ${cov.pages_recovered_after_refresh||0} opened after refresh · ${cov.layout_pages_checked||0} screen-size sweeps completed · ${cov.layout_pages_pending||0} screen-size sweeps waiting · ${cov.duplicates||0} duplicates ignored · ${cov.excluded_links||0} external/unsafe/download links excluded`;
+ $('coverage-summary').textContent=`${cov.pages_checked||0} checked (${cov.partial_pages||0} with incomplete cases) · ${cov.pages_pending||0} waiting · ${cov.pages_blocked||0} could not open · ${cov.pages_failed||0} failed to open · ${cov.pages_refreshed||0} refreshed · ${cov.pages_recovered_after_refresh||0} opened after refresh · ${cov.layout_pages_checked||0} screen-size sweeps completed · ${cov.layout_pages_pending||0} screen-size sweeps waiting · ${cov.duplicates||0} duplicates ignored · ${cov.unique_routes_checked??cov.pages_checked??0} unique routes checked · ${cov.excluded_links||0} external/unsafe/download links excluded`;
  const body=$('pages'),query=$('page-search').value.toLowerCase();body.replaceChildren();let count=0;
  for(const p of cov.pages||[]){if(p.status==='Duplicate'||![p.name,p.url,p.reason].join(' ').toLowerCase().includes(query))continue;
   const row=document.createElement('tr'),status=p.status==='Blocked'?'Not tested':p.status==='Queued'?(state.running?'Waiting':'Not tested'):p.status;
@@ -72,15 +56,24 @@ function renderCoverage(){
 }
 function render(){
  const summary=state.summary||{};counter('total',state.checks.length);for(const [id,status]of[['passed','Passed'],['failed','Failed'],['review','Needs Review'],['blocked','Blocked']])counter(id,summary[status]||0);
+ counter('blocked',(summary.Blocked||0)+(summary.Skipped||0));
+ const diagnostic=state.execution_diagnostics||{},counts=diagnostic.counts||{};
+ counter('failed',(state.functional_issues||[]).length);$('raw-failures').textContent='All raw failed checks: '+(summary.Failed||0);
+ $('full-audit').disabled=!!state.running;
+ $('agent-bugs').textContent='Application bug observations: '+(counts['Application bug']||0);
+ $('agent-failures').textContent='Agent execution failures: '+(counts['Agent execution failure']||0);
+ $('agent-other').textContent='Other failed checks: '+(counts['Other failed check']||0);
+ $('agent-diagnostics-summary').textContent='Target: ≤25 agent execution failures per comparable run. Current classified count: '+(diagnostic.agent_failure_count||0)+'. Classification is evidence-based and provisional for older results; application bugs are never capped.';
+ $('agent-causes').textContent=(diagnostic.causes||[]).filter(c=>c.classification!=='Application bug').slice(0,6).map(c=>c.reason+': '+c.count).join(' · ');
  $('skipped-note').textContent=summary.Skipped?summary.Skipped+' skipped · click to see all':'Click to see all results';
  $('phase').textContent=state.phase;$('message').textContent=state.message;
- if(state.running&&state.phase==='Pages & modules')$('progress').removeAttribute('value');else $('progress').value=state.percent||0;
- $('start').disabled=state.running;$('stop').disabled=!state.running;$('url').disabled=state.running;$('source').disabled=state.running;
-<<<<<<< HEAD
+ if(!state.running&&(state.coverage?.pages_found||0)>0){const cov=state.coverage||{};$('progress').value=cov.pages_found?Math.round(100*(cov.pages_checked||0)/cov.pages_found):0;$('progress').setAttribute('aria-label','Checked page and module coverage');}else{ $('progress').setAttribute('aria-label','Testing progress');if(state.running&&state.phase==='Pages & modules')$('progress').removeAttribute('value');else $('progress').value=state.percent||0;}
+ $('start').disabled=state.running;$('stop').disabled=!state.running;$('url').disabled=state.running;$('source').disabled=state.running;$('include-ai').disabled=state.running;
  renderExecution();renderQuality();renderAuth();renderBrowser();renderTools();renderDocumentTasks();renderIssues();renderLiveOverview();error(downloadError||state.error||'');
- $('document').disabled=state.running||!!uploading;$('project').disabled=state.running||!!uploading;$('start').disabled=state.running||!!uploading||!!state.report_retrying;
- const run=state.run_id||'';if(run!==lastRun){lastRun=run;lastCount=-1;selected=null;$('detail').replaceChildren();$('filter').value='Failed';$('area').value='All areas';tab('issues');}
- renderAreas();if(lastCount!==state.checks.length){renderRows();lastCount=state.checks.length;}renderCoverage();
+ $('document').disabled=state.running||!!uploading;$('project').disabled=state.running||!!uploading;$('start').disabled=dashboardInitializing||restoringSaved||state.running||!!uploading||!!state.report_retrying;
+ $('restore-saved').disabled=dashboardInitializing||restoringSaved||!!state.running||!!state.report_retrying||!!state.run_id;
+ const run=state.run_id||'';if(run!==lastRun){lastRun=run;lastCount=-1;selected=null;$('detail').replaceChildren();$('filter').value='Application bug';$('area').value='All areas';tab('issues');}
+ renderAreas();if(lastCount!==state.checks.length||['Agent execution failure','Application bug','Other failed check','Blocked / skipped'].includes($('filter').value)){renderRows();lastCount=state.checks.length;}renderCoverage();
  $('tab-logs').textContent=state.logs.map(l=>`${l.time}  ${l.phase}  ${l.message}`).join('\n')||'No activity yet.';
  const ready=state.report?state.report.ready:(state.files||[]).includes('AuditPilot_Report.pdf');
  const recoverable=!state.running&&!!state.report?.recoverable&&state.phase!=='Report generation failed';
@@ -88,6 +81,10 @@ function render(){
  const signature=String(ready)+String(canRetry)+String(recoverable)+lastRun+(state.report?.url||'');
  if(signature!==fileSignature){fileSignature=signature;$('reports').replaceChildren();if(ready||recoverable){const a=document.createElement('a');a.className='button primary';a.href=state.report?.url||'/api/report';a.textContent='Download report.pdf';a.setAttribute('download','AuditPilot_Report.pdf');a.addEventListener('click',event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;event.preventDefault();downloadReport();});$('reports').append(a);}else if(canRetry){const b=document.createElement('button');b.type='button';b.className='button primary';b.textContent='Retry PDF';b.onclick=async()=>{b.disabled=true;try{await api('/api/retry-report',{});state=await api('/api/state');render();}catch(e){error(e.message);b.disabled=false;}};$('reports').append(b);}}
  const downloadLink=$('reports').querySelector('a');if(downloadLink){downloadLink.textContent=downloading?'Preparing download…':'Download report.pdf';downloadLink.setAttribute('aria-disabled',String(downloading));}
+ const excel=$('excel-downloads'),reportId=state.report?.run_id||'';const excelSig=String(!state.running&&!!reportId&&!!state.report?.recoverable)+reportId;
+ if(excel.dataset.signature!==excelSig){excel.dataset.signature=excelSig;excel.replaceChildren();if(!state.running&&reportId&&state.report?.recoverable){for(const [kind,text] of [['excel','Download Excel bug report'],['diagnostics','Download agent diagnostics (JSON)']]){const link=document.createElement('a');link.className=kind==='excel'?'button primary':'button';link.href='/api/report/'+kind+'?run='+encodeURIComponent(reportId);link.textContent=text;excel.append(link);}}}
+ const aiFiles=(state.files||[]).filter(n=>['ai-analysis.json','ai-usage.json','scenario-plan.json'].includes(n));
+ const aiDownloads=$('ai-downloads');const aiSig=lastRun+aiFiles.join(',');if(aiDownloads.dataset.signature!==aiSig){aiDownloads.dataset.signature=aiSig;aiDownloads.replaceChildren();for(const name of aiFiles){const link=document.createElement('a');link.href='/api/file/'+name;link.download=name;link.className='button';link.textContent=name==='scenario-plan.json'?'Download test plan (JSON)':name==='ai-analysis.json'?'Download AI advisory (JSON)':'Download AI usage (JSON)';aiDownloads.append(link);}}
  $('saved').textContent=downloading?'Checking the PDF and requesting its download…':ready?'Report ready.':state.error&&state.phase==='Report generation failed'?'PDF could not be generated. Saved results can be recovered without retesting.':(state.report_retrying||state.running&&state.phase==='Reporting')?'Generating PDF…':state.running?'Report will be available when testing finishes.':'PDF report will be available after testing.';
  $('document-drop').classList.toggle('drop-disabled',state.running||!!uploading);
 }
@@ -125,23 +122,7 @@ async function downloadReport(){
 }
 
 async function poll(){try{const next=await api('/api/state');if(!authSending){state=next;render()}}catch(e){error('Could not reach the local server: '+e.message)}finally{setTimeout(poll,1000)}}
-$('target').addEventListener('submit',async e=>{e.preventDefault();downloadError='';error('');try{await api('/api/start',{url:$('url').value.trim(),source:$('source').value.trim(),document_id:documentId,project_id:projectId,allow_active:$('allow-active').checked});state=await api('/api/state');render()}catch(e){error(e.message)}});
-=======
- renderQuality();renderAuth();renderBrowser();renderTools();renderDocumentTasks();renderIssues();renderLiveOverview();error(state.error||'');
- $('document').disabled=state.running||!!uploading;$('project').disabled=state.running||!!uploading;$('start').disabled=state.running||!!uploading||!!state.report_retrying;
- const run=state.run_id||'';if(run!==lastRun){lastRun=run;lastCount=-1;selected=null;$('detail').replaceChildren();$('filter').value='All outcomes';$('area').value='All areas';}
- renderAreas();if(lastCount!==state.checks.length){renderRows();lastCount=state.checks.length;}renderCoverage();
- $('tab-logs').textContent=state.logs.map(l=>`${l.time}  ${l.phase}  ${l.message}`).join('\n')||'No activity yet.';
- const ready=(state.files||[]).includes('AuditPilot_Report.pdf');
- const canRetry=!ready&&!state.running&&!state.report_retrying&&state.phase==='Report generation failed';
- const signature=String(ready)+String(canRetry)+lastRun;
- if(signature!==fileSignature){fileSignature=signature;$('reports').replaceChildren();if(ready){const a=document.createElement('a');a.className='button primary';a.href='/api/file/AuditPilot_Report.pdf';a.textContent='Download report.pdf';a.setAttribute('download','AuditPilot_Report.pdf');$('reports').append(a);}else if(canRetry){const b=document.createElement('button');b.type='button';b.className='button primary';b.textContent='Retry PDF';b.onclick=async()=>{b.disabled=true;try{await api('/api/retry-report',{});state=await api('/api/state');render();}catch(e){error(e.message);b.disabled=false;}};$('reports').append(b);}}
- $('saved').textContent=ready?'Report ready.':state.error&&state.phase==='Report generation failed'?'PDF could not be generated. Saved results can be recovered without retesting.':(state.report_retrying||state.running&&state.phase==='Reporting')?'Generating PDF…':state.running?'Report will be available when testing finishes.':'PDF report will be available after testing.';
- $('document-drop').classList.toggle('drop-disabled',state.running||!!uploading);
-}
-async function poll(){try{const next=await api('/api/state');if(!authSending){state=next;render()}}catch(e){error('Could not reach the local server: '+e.message)}finally{setTimeout(poll,1000)}}
-$('target').addEventListener('submit',async e=>{e.preventDefault();error('');try{await api('/api/start',{url:$('url').value.trim(),source:$('source').value.trim(),document_id:documentId,project_id:projectId,allow_active:$('allow-active').checked});state=await api('/api/state');render()}catch(e){error(e.message)}});
->>>>>>> origin/main
+$('target').addEventListener('submit',async e=>{e.preventDefault();if(dashboardInitializing||restoringSaved)return;downloadError='';error('');try{await api('/api/start',{url:$('url').value.trim(),source:$('source').value.trim(),document_id:documentId,project_id:projectId,allow_active:$('allow-active').checked,include_ai_suggestions:$('include-ai').checked,full_audit:$('full-audit').checked});state=await api('/api/state');render()}catch(e){error(e.message)}});
 function renderAuth(){
  const d=state.auth_details||{},busy=authSending||!!state.auth_pending||!!d.busy;
  $('auth').hidden=!state.auth;$('auth-title').textContent=d.stage==='otp'?'Verify OTP':d.mode==='username_password'?'Username and password login':'Sign in';
@@ -175,6 +156,7 @@ async function command(action,input){
 }
 for(const [id,action,input]of[['stop','cancel'],['show-browser-current','show_browser'],['send-identity','identity','identity'],['send-secret','secret','secret'],['continue','continue'],['skip-login','skip_login'],['show-browser','show_browser']])$(id).addEventListener('click',()=>command(action,input));
 for(const id of ['identity','secret'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!$(id).disabled){e.preventDefault();command(id==='secret'||state.auth_details?.stage==='credentials'?'secret':'identity',id==='secret'||state.auth_details?.stage==='credentials'?'secret':'identity')}});
+for(const [id,filter] of [['agent-bugs','Application bug'],['agent-failures','Agent execution failure'],['agent-other','Other failed check'],['raw-failures','Failed']])$(id).addEventListener('click',()=>{$('filter').value=filter;tab('checks');renderRows()});
 for(const card of document.querySelectorAll('[data-status]'))card.addEventListener('click',()=>{$('filter').value=card.dataset.status;tab('checks');renderRows()});
 for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>tab(b.dataset.tab));
 $('show-pages').addEventListener('click',()=>tab('pages'));
@@ -182,7 +164,7 @@ for(const id of ['search','filter','area'])$(id).addEventListener(id==='search'?
 $('page-search').addEventListener('input',renderCoverage);
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000)}
 async function upload(input,kind,droppedFile){
- if(state.running||uploading)return;
+ if(dashboardInitializing||restoringSaved||state.running||uploading)return;
  const file=droppedFile||input.files[0];if(!file)return;if(kind==='document')documentId='';else projectId='';
  const note=$(kind==='document'?'upload-note':'project-note');
  if(kind==='document')$('drop-subtitle').textContent='or browse files';
@@ -193,11 +175,7 @@ async function upload(input,kind,droppedFile){
   const data=await response.json();if(!response.ok)throw new Error(data.error||'Upload failed');
   if(kind==='source'&&data.kind!=='source')throw new Error('Upload a ZIP containing source code.');
   if(kind==='document'&&data.kind==='source'){projectId=data.id;note.textContent=file.name+' ready as source project. Built-in testing prompt will be used.';}
-<<<<<<< HEAD
   else if(data.kind==='document'){documentId=data.id;note.textContent=file.name+' ready · '+data.sections.length+' sections identified. The 28 quality checks remain included. Copy prompt copies the workflow-document generation instructions.';}
-=======
-  else if(data.kind==='document'){documentId=data.id;note.textContent=file.name+' ready · '+data.sections.length+' sections identified. Fixed quality checks remain included; copy prompt copies document text.';}
->>>>>>> origin/main
   else{projectId=data.id;note.textContent=file.name+' ready for source inspection.';}
   if(kind==='document')$('drop-subtitle').textContent=file.name;
   toast('File analyzed and ready.');
@@ -208,30 +186,22 @@ $('document').addEventListener('change',()=>upload($('document'),'document'));
 const documentDrop=$('document-drop');
 for(const event of ['dragenter','dragover'])documentDrop.addEventListener(event,e=>{e.preventDefault();e.stopPropagation();if(e.dataTransfer)e.dataTransfer.dropEffect=state.running||uploading?'none':'copy';if(!state.running&&!uploading)documentDrop.classList.add('drag-active');});
 documentDrop.addEventListener('dragleave',e=>{if(!documentDrop.contains(e.relatedTarget))documentDrop.classList.remove('drag-active');});
-documentDrop.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();documentDrop.classList.remove('drag-active');if(state.running||uploading)return;const files=e.dataTransfer?.files;if(!files?.length)return;if(files.length!==1){toast('Drop one testing document at a time.');return;}const input=$('document');input.value='';upload(input,'document',files[0]);});
+documentDrop.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();documentDrop.classList.remove('drag-active');if(dashboardInitializing||restoringSaved||state.running||uploading)return;const files=e.dataTransfer?.files;if(!files?.length)return;if(files.length!==1){toast('Drop one testing document at a time.');return;}const input=$('document');input.value='';upload(input,'document',files[0]);});
 // Prevent a file accidentally dropped outside the upload zone from navigating away.
 for(const event of ['dragover','drop'])window.addEventListener(event,e=>{if(Array.from(e.dataTransfer?.types||[]).includes('Files'))e.preventDefault();});
 $('project').addEventListener('change',()=>upload($('project'),'source'));
 $('copy-prompt').addEventListener('click',async()=>{
  try{
-<<<<<<< HEAD
   const data=await api('/api/prompt');
-=======
-  const data=await api('/api/prompt'+(documentId?'?document='+encodeURIComponent(documentId):''));
->>>>>>> origin/main
   try{await navigator.clipboard.writeText(data.text)}catch(e){
    const field=document.createElement('textarea');field.value=data.text;field.className='clipboard-fallback';document.body.append(field);field.focus();field.select();const copied=document.execCommand('copy');field.remove();if(!copied)throw new Error('Clipboard access was denied. Allow clipboard access in your browser.');
   }
   toast('Prompt copied to clipboard.');$('copy-prompt').textContent='Copied!';setTimeout(()=>$('copy-prompt').textContent='Copy prompt',2500);
  }catch(e){toast('Could not copy: '+e.message)}
 });
-<<<<<<< HEAD
 let taskSignature='';
 function renderDocumentTasks(){
  const signature=(state.run_id||'')+'|'+state.checks.length+'|'+(state.document_tasks||[]).length+'|'+JSON.stringify(state.document_execution||[]);if(signature===taskSignature)return;taskSignature=signature;
-=======
-function renderDocumentTasks(){
->>>>>>> origin/main
  const rows=state.document_tasks||[],sections=rows.filter(t=>t.kind==='document_section'||t.id.startsWith('DOC-')),body=$('tasks');body.replaceChildren();
  const actual=rows.filter(t=>t.kind==='execution'||!t.id.startsWith('DOC-'));
  // Raw checks are always available, even when document indexing/reporting was blocked.
@@ -239,14 +209,9 @@ function renderDocumentTasks(){
  for(const t of executed){const tr=document.createElement('tr'),done=['Passed','Failed','Needs Review'].includes(t.outcome);cell(tr,done?'☑ Completed':t.outcome==='Skipped'?'Skipped':'Blocked',done?'task-complete':'');cell(tr,labels[t.outcome]||t.outcome||'—');cell(tr,t.id+' · '+t.title);cell(tr,t.reason);body.append(tr);}
  if(!executed.length)empty(body,'No actual checks have run yet. See Testing Chrome status above for startup issues.',4);
  const documentBody=$('document-requirements');documentBody.replaceChildren();
-<<<<<<< HEAD
  for(const t of state.document_execution||[]){const tr=document.createElement('tr');cell(tr,(t.status==='Passed'||t.status==='Failed'?'☑ ':'')+(t.name||t.path||t.id));cell(tr,t.status);cell(tr,t.reason+(t.cleanup?' Cleanup: '+t.cleanup:''));documentBody.append(tr);}
  for(const t of sections){const tr=document.createElement('tr'),titleCell=cell(tr,t.title);if(t.requirements?.length){const detail=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('ul');summary.textContent=t.requirements.length+' requested items';for(const item of t.requirements){const li=document.createElement('li');li.textContent=item;list.append(li)}detail.append(summary,list);titleCell.append(detail)}cell(tr,t.related_checks?.length?t.related_checks.length+' related observations; full coverage unverified':'No matching execution evidence');cell(tr,t.reason);documentBody.append(tr);}
  if(!sections.length&&!(state.document_execution||[]).length)empty(documentBody,'No document sections indexed yet.',3);
-=======
- for(const t of sections){const tr=document.createElement('tr'),titleCell=cell(tr,t.title);if(t.requirements?.length){const detail=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('ul');summary.textContent=t.requirements.length+' requested items';for(const item of t.requirements){const li=document.createElement('li');li.textContent=item;list.append(li)}detail.append(summary,list);titleCell.append(detail)}cell(tr,t.related_checks?.length?t.related_checks.length+' related observations; full coverage unverified':'No matching execution evidence');cell(tr,t.reason);documentBody.append(tr);}
- if(!sections.length)empty(documentBody,'No document sections indexed yet.',3);
->>>>>>> origin/main
  const done=state.checks.filter(c=>['Passed','Failed','Needs Review'].includes(c.status)).length,blocked=state.checks.filter(c=>c.status==='Blocked').length,skipped=state.checks.filter(c=>c.status==='Skipped').length;
  counter('completed-checks',done);
  $('completion').textContent=done+' checks completed · '+blocked+' blocked · '+skipped+' skipped. Completion and pass/fail are separate.';
@@ -254,25 +219,31 @@ function renderDocumentTasks(){
  $('document-coverage-summary').textContent=sections.length+' document sections — requested coverage and remaining work';
 }
 function renderBrowser(){
-<<<<<<< HEAD
  const browser=state.browser_status||{};$('browser-state').textContent=browser.status||'Not started';$('browser-info').textContent=browser.message||'Testing Chrome is optional to view. Use View testing flow during a URL assessment.';
  $('browser-panel').classList.toggle('browser-failed',browser.status==='Failed');$('show-browser-current').disabled=!state.running||browser.status!=='Open';
 }
 
 let issueSignature='';
-function renderIssues(){const signature=(state.run_id||'')+JSON.stringify(state.developer_issues||[]);if(signature===issueSignature)return;issueSignature=signature;const body=$('issues');body.replaceChildren();let n=0;for(const c of (state.developer_issues||[])){const row=document.createElement('tr');cell(row,c.sno+' · '+c.title);cell(row,c.layer+' · '+c.occurrences+' occurrence(s)');cell(row,c.severity);cell(row,c.module);cell(row,c.actual+' Expected: '+c.expected+' Steps: '+c.steps_to_reproduce);row.addEventListener('click',()=>{const original=state.checks.find(x=>x.id===c.id);if(original){tab('checks');details(original)}});body.append(row);n++;}$('issue-counts').textContent=n+' unique issues · '+(state.issue_summary?.occurrences||0)+' recorded occurrences';if(!n)empty(body,'No confirmed defects recorded. This does not prove full coverage.');}
-=======
- const browser=state.browser_status||{};$('browser-state').textContent=browser.status||'Not started';$('browser-info').textContent=browser.message||'Provide a URL to open visible testing Chrome. Source-only analysis does not open a browser.';
- $('browser-panel').classList.toggle('browser-failed',browser.status==='Failed');$('show-browser-current').disabled=!state.running||browser.status!=='Open';
-}
-
-function renderIssues(){const body=$('issues');body.replaceChildren();let n=0;for(const c of (state.developer_issues||[])){const row=document.createElement('tr');cell(row,c.sno+' · '+c.title);cell(row,'Confirmed defect');cell(row,c.severity);cell(row,c.module);cell(row,c.actual+' Expected: '+c.expected+' Steps: '+c.steps_to_reproduce);row.addEventListener('click',()=>{const original=state.checks.find(x=>x.id===c.id);if(original){tab('checks');details(original)}});body.append(row);n++;}if(!n)empty(body,'No confirmed defects recorded. This does not prove full coverage.');}
->>>>>>> origin/main
+function renderIssues(){const rows=state.functional_issues||[];const signature=(state.run_id||'')+JSON.stringify(rows);if(signature===issueSignature)return;issueSignature=signature;const body=$('issues');body.replaceChildren();for(const c of rows){const row=document.createElement('tr');for(const value of c){cell(row,value);row.lastElementChild.style.whiteSpace='pre-line';}
+ row.tabIndex=0;
+ const showIssue=()=>{
+   tab('checks');
+   const detail=$('detail');
+   detail.replaceChildren();
+   for(const value of c.slice(1)){
+     const line=document.createElement('p');
+     line.textContent=value;
+     line.style.whiteSpace='pre-line';
+     detail.append(line);
+   }
+ };
+ row.addEventListener('click',showIssue);
+ row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showIssue();}});
+ body.append(row);}$('issue-counts').textContent=rows.length+' confirmed functional errors';if(!rows.length)empty(body,state.checks.length?'No functional errors identified in the executed test cases.':'Start a test to see confirmed functional errors.',4);}
 function renderLiveOverview(){
  const pages=(state.coverage?.pages||[]).filter(p=>p.status!=='Duplicate'),apis=state.api_results||[];
  for(const [id,rows,kind]of[['module-preview',pages,'page'],['endpoint-preview',apis,'api']]){const box=$(id);box.replaceChildren();for(const r of rows.slice(-40)){const li=document.createElement('li'),name=document.createElement('span'),status=document.createElement('span');name.textContent=kind==='page'?r.name:(r.method+' '+r.url);status.textContent=kind==='page'?(r.status==='Queued'?'Waiting':r.status):('HTTP '+(r.status||'pending'));if(kind==='api'&&r.status>=400)status.className='failed';li.append(name,status);box.append(li);}if(!rows.length){const li=document.createElement('li');li.textContent=kind==='page'?'Waiting for application discovery.':'Waiting for API traffic.';box.append(li)}}
 }
-poll();
 
 function renderTools(){const body=$('tool-runs');body.replaceChildren();const rows=Object.values(state.tool_runs||{});for(const tool of rows){const tr=document.createElement('tr');cell(tr,tool.tool);cell(tr,tool.status);cell(tr,tool.detail);body.append(tr)}if(!rows.length)empty(body,'No advanced tool execution recorded yet.',3);$('approve-baseline').disabled=!!state.running||!state.run_id;$('allow-active').disabled=!!state.running;}
 $('approve-baseline').addEventListener('click',async()=>{if(!confirm('Have you reviewed the captured screenshots? Approve all captured page/state/viewport images as the reference for future comparisons?'))return;try{const result=await api('/api/baseline',{});toast(result.approved+' screenshots approved as visual baselines.')}catch(e){toast(e.message)}});
@@ -289,17 +260,12 @@ function renderQuality(){
   const tr=document.createElement('tr'),first=cell(tr,item.id+' · '+item.title),source=document.createElement('small');source.className='quality-source';source.textContent=item.source_sheet+'!'+item.source_cell;first.append(source);
   cell(tr,item.execution==='Completed'?'☑ Completed':item.execution,item.execution==='Completed'?'task-complete':'');cell(tr,item.verdict);
   cell(tr,item.reason+' Scope: '+item.scope);const evidence=cell(tr,item.observations+' observations. ');
-<<<<<<< HEAD
-  if(item.related_checks?.length){const b=document.createElement('button');b.type='button';b.textContent='View evidence ('+item.related_checks.length+')';b.addEventListener('click',()=>{const c=state.checks.find(c=>c.id===item.related_checks[0]);if(c){$('filter').value='Failed';$('area').value='All areas';tab('checks');details(c)}});evidence.append(b);const ids=document.createElement('small');ids.className='quality-source';ids.textContent=item.related_checks.join(', ');evidence.append(ids)}
-=======
-  if(item.related_checks?.length){const b=document.createElement('button');b.type='button';b.textContent='View evidence ('+item.related_checks.length+')';b.addEventListener('click',()=>{const c=state.checks.find(c=>c.id===item.related_checks[0]);if(c){$('filter').value='All outcomes';$('area').value='All areas';tab('checks');details(c)}});evidence.append(b);const ids=document.createElement('small');ids.className='quality-source';ids.textContent=item.related_checks.join(', ');evidence.append(ids)}
->>>>>>> origin/main
+  if(item.related_checks?.length){const b=document.createElement('button');b.type='button';b.textContent='View evidence ('+item.related_checks.length+')';b.addEventListener('click',()=>{const c=state.checks.find(c=>c.id===item.related_checks[0]);if(c){$('filter').value='Application bug';$('area').value='All areas';tab('checks');details(c)}});evidence.append(b);const ids=document.createElement('small');ids.className='quality-source';ids.textContent=item.related_checks.join(', ');evidence.append(ids)}
   body.append(tr);
  }
  if(!body.children.length)empty(body,rows.length?'No fixed checks match these filters.':'Loading the permanent quality checklist.',5);
 }
 for(const id of ['quality-search','quality-filter'])$(id).addEventListener(id==='quality-search'?'input':'change',renderQuality);
-<<<<<<< HEAD
 
 $('filter').value='Failed';tab('issues');
 
@@ -320,5 +286,28 @@ function renderExecution(){
  if(!records.length)box.textContent='Actual UI/API workflow steps and record IDs appear here while testing.';
  $('regression-info').textContent=state.regression?state.regression.status+(state.regression.baseline_run?' · baseline '+state.regression.baseline_run:''):'Regression comparison requires a prior comparable run and an established role.';
 }
-=======
->>>>>>> origin/main
+
+// Cloud status contains no API secrets. Consent is per-run and unchecked by default.
+async function refreshAIStatus(){
+ const el=$('ai-status');el.replaceChildren();
+ try{const info=await api('/api/ai/status');
+ const summary=document.createElement('p');summary.textContent=(info.enabled?'Cloud AI enabled in configuration':'Cloud AI disabled in configuration')+' · Primary: '+info.primary+' · Fallback: '+(info.fallback?'On':'Off')+' · Request cap: '+info.max_requests;el.append(summary);
+ for(const item of info.providers){const line=document.createElement('p');line.textContent=item.name+' — '+item.model+' — '+item.status;el.append(line);}
+ }catch(e){el.textContent='AI configuration unavailable; testing can continue.';}
+}
+$('refresh-ai').addEventListener('click',refreshAIStatus);refreshAIStatus();
+
+// A new dashboard load clears only completed/idle state. Polling never resets it.
+async function initializeDashboard(){
+ try{const result=await api('/api/dashboard/reset',{});if(result.reset){$('target').reset();documentId='';projectId='';}}
+ catch(e){toast('Could not reset the dashboard: '+e.message);}
+ finally{dashboardInitializing=false;poll();}
+}
+$('restore-saved').addEventListener('click',async()=>{
+ if(dashboardInitializing||restoringSaved||state.running||state.report_retrying)return;
+ restoringSaved=true;$('restore-saved').disabled=true;$('start').disabled=true;
+ try{const result=await api('/api/dashboard/restore',{});state=await api('/api/state');if(!result.restored)toast('No saved assessment available to restore, or another operation is active.');}
+ catch(e){toast(e.message);}
+ finally{restoringSaved=false;render();}
+});
+initializeDashboard();

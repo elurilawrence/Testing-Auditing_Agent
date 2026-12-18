@@ -10,7 +10,7 @@ from webserver import Worker,Server
 
 
 def saved():
-    r=Run({'url':'http://fixture.invalid/'});r.add('API','Records','Download test issue','HTTP 200','HTTP 500','Failed',severity='High');r.save();build_bounded(r.path);return r
+    r=Run({'url':'http://fixture.invalid/'});r.add('API','Records','Download test issue','HTTP 200','HTTP 500','Failed',severity='High',evidence='POST /records returned HTTP 500');r.save();build_bounded(r.path);return r
 
 
 def test_disk_readiness_wins_over_stale_event_list_and_ids_are_scoped(local_data):
@@ -23,11 +23,11 @@ def test_disk_readiness_wins_over_stale_event_list_and_ids_are_scoped(local_data
         with pytest.raises(ValueError):w.report_folder(invalid)
 
 
-def test_restart_restores_saved_report_and_recovery_never_runs_tests(local_data):
+def test_explicit_restore_loads_saved_report_and_recovery_never_runs_tests(local_data):
     r=saved();before=(r.path/'checks.jsonl').read_bytes()
     server=Server(0)
     try:
-        w=server.worker;assert w.folder==r.path.resolve() and w.proc is None and w.snapshot()['report']['ready']
+        w=server.worker;assert w.folder is None and w.restore_latest();assert w.folder==r.path.resolve() and w.proc is None and w.snapshot()['report']['ready']
         (r.path/'AuditPilot_Report.pdf').write_bytes(b'partial')
         result=w.prepare_report(r.id);assert result['ready']
         assert (r.path/'checks.jsonl').read_bytes()==before and w.proc is None
@@ -46,7 +46,7 @@ def test_button_downloads_after_restart_and_rebuilds_missing_pdf(local_data,brow
             browser=pw.chromium.launch(headless=True,executable_path=os.environ['AUDITPILOT_CHROMIUM'],args=browser_options['extra_browser_args'])
             page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
             page.goto(f'http://127.0.0.1:{server.server_port}/')
-            button=page.get_by_role('link',name='Download report.pdf',exact=True);expect(button).to_be_visible()
+            page.locator('#restore-saved').click();button=page.get_by_role('link',name='Download report.pdf',exact=True);expect(button).to_be_visible()
             if damaged:(r.path/'AuditPilot_Report.pdf').unlink()
             with page.expect_download() as event:button.click()
             download=event.value;assert download.suggested_filename=='AuditPilot_Report.pdf'
@@ -65,7 +65,7 @@ def test_expired_local_session_recovers_download_only(local_data,browser_options
     try:
         with sync_playwright() as pw:
             browser=pw.chromium.launch(headless=True,executable_path=os.environ['AUDITPILOT_CHROMIUM'],args=browser_options['extra_browser_args']);page=browser.new_page()
-            page.goto(f'http://127.0.0.1:{server.server_port}/');button=page.get_by_role('link',name='Download report.pdf',exact=True);expect(button).to_be_visible()
+            page.goto(f'http://127.0.0.1:{server.server_port}/');page.locator('#restore-saved').click();button=page.get_by_role('link',name='Download report.pdf',exact=True);expect(button).to_be_visible()
             server.key='rotated-local-session-for-test'
             with page.expect_download() as event:button.click()
             assert Path(event.value.path()).read_bytes().startswith(b'%PDF-') and w.proc is None
@@ -81,7 +81,7 @@ def test_failed_download_has_visible_persistent_error_not_a_fake_pdf(local_data,
     try:
         with sync_playwright() as pw:
             browser=pw.chromium.launch(headless=True,executable_path=os.environ['AUDITPILOT_CHROMIUM'],args=browser_options['extra_browser_args']);page=browser.new_page();downloads=[];page.on('download',lambda d:downloads.append(d))
-            page.goto(f'http://127.0.0.1:{server.server_port}/');button=page.get_by_role('link',name='Download report.pdf',exact=True);expect(button).to_be_visible()
+            page.goto(f'http://127.0.0.1:{server.server_port}/');page.locator('#restore-saved').click();button=page.get_by_role('link',name='Download report.pdf',exact=True);expect(button).to_be_visible()
             if failure=='storage':
                 def denied(*a,**kw):raise PermissionError('Fixture lock')
                 w.prepare_report=denied;expected='Windows denied'

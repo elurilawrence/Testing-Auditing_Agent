@@ -23,7 +23,6 @@ def test_pdf_only_handles_long_rows_and_no_other_exports(local_data):
     assert not (r.path/'AuditPilot_Report.docx').exists() and not (r.path/'outcomes.png').exists()
     assert not list(r.path.glob('.report-*.pdf'))
 
-<<<<<<< HEAD
 def test_old_timeout_and_blocked_subprocesses_do_not_prevent_pdf(local_data,monkeypatch):
     r=Run({});r.save()
     def unavailable(*args,**kwargs):raise AssertionError('PDF generation must not create subprocesses')
@@ -32,14 +31,6 @@ def test_old_timeout_and_blocked_subprocesses_do_not_prevent_pdf(local_data,monk
     path=build_bounded(r.path,timeout=.000001)
     assert PdfReader(path).pages and not list(r.path.glob('.report-*.pdf'))
 
-=======
-def test_timeout_cleans_temporary_output(local_data,monkeypatch):
-    r=Run({});p=r.path/'.report-test.pdf';p.write_bytes(b'partial')
-    def slow(*args,**kwargs):raise subprocess.TimeoutExpired('report',kwargs['timeout'])
-    monkeypatch.setattr('report_task.subprocess.run',slow)
-    with pytest.raises(TimeoutError,match='without retesting'):build_bounded(r.path,timeout=.01)
-    assert not p.exists() and not (r.path/'AuditPilot_Report.pdf').exists()
->>>>>>> origin/main
 
 def test_pdf_generation_error_is_visible_and_results_survive(local_data,monkeypatch):
     source=local_data/'source';source.mkdir();(source/'sample.py').write_text('x=1')

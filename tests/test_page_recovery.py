@@ -40,7 +40,7 @@ def recovery_site():
 @pytest.mark.integration
 @pytest.mark.parametrize('path',['/http-once','/soft-once'])
 def test_missing_page_refreshes_once_then_runs_checks(local_data,recovery_site,browser_options,path):
-    r=Run({'url':recovery_site+path,**browser_options});audit=BrowserAudit(r,queue.Queue());audit.viewports=[]
+    r=Run({'url':recovery_site+path,'full_audit':True,**browser_options});audit=BrowserAudit(r,queue.Queue());audit.viewports=[]
     asyncio.run(audit.execute())
     assert RecoverySite.counts[path]==2
     assert any(route==path and 'fixture_session=retained' in cookie for route,cookie in RecoverySite.cookies)
@@ -73,7 +73,7 @@ def test_api_404_does_not_refresh_healthy_page(local_data,recovery_site,browser_
 
 @pytest.mark.integration
 def test_same_url_module_is_replayed_after_refresh(local_data,recovery_site,browser_options):
-    r=Run({'url':recovery_site+'/spa',**browser_options});audit=BrowserAudit(r,queue.Queue());audit.viewports=[]
+    r=Run({'url':recovery_site+'/spa','full_audit':True,**browser_options});audit=BrowserAudit(r,queue.Queue());audit.viewports=[]
     asyncio.run(audit.execute())
     assert r.coverage['pages_refreshed']==1 and r.coverage['pages_recovered_after_refresh']==1
     assert any(p['name']=='Reports' for p in r.pages)

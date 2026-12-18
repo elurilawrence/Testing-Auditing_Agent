@@ -1,10 +1,6 @@
 """Loopback-only browser frontend for the existing subprocess testing engine."""
 from __future__ import annotations
-<<<<<<< HEAD
 import hmac,http.cookies,json,re,mimetypes,os,secrets,subprocess,sys,threading,time,urllib.parse,tempfile,uuid,shutil
-=======
-import hmac,http.cookies,json,mimetypes,os,secrets,subprocess,sys,threading,time,urllib.parse,tempfile,uuid,shutil
->>>>>>> origin/main
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from wording import present,area
@@ -15,35 +11,44 @@ WEB=ROOT/'web'
 
 class Worker:
     def __init__(self):
-<<<<<<< HEAD
         self.lock=threading.RLock();self.proc=None;self.folder=None;self.report_folders={};self.api_index={};self.errors_done=threading.Event();self.errors_done.set()
-        self.state={'running':False,'phase':'Ready','message':'Enter a URL or source folder to begin.','percent':0,'checks':[],'logs':[],'auth':False,'summary':{},'files':[],'error':''}
+        self.state=self.idle_state()
+    @staticmethod
+    def idle_state():
+        return {'running':False,'phase':'Ready to test','message':'Enter a URL or source folder to begin.','percent':0,'checks':[],'logs':[],'auth':False,'summary':{},'files':[],'error':'','coverage':{},'api_results':[],'network_blocks':[],'browser_status':{'status':'Not started','message':'Start a new test to open Testing Chrome.'}}
+
+    def reset_dashboard(self):
+        """Clear the idle dashboard, never the saved runs or an active worker."""
+        with self.lock:
+            if self.state.get('running') or self.state.get('report_retrying') or (self.proc is not None and self.proc.poll() is None):
+                return False
+            if self.folder:
+                folder=Path(self.folder).resolve();self.report_folders[folder.name]=folder
+            self.folder=None;self.proc=None;self.api_index={}
+            self.state=self.idle_state()
+            return True
     def snapshot(self):
         with self.lock:
             report=self.report_info()
             data=json.loads(json.dumps(self.state));data['report']=report
-=======
-        self.lock=threading.RLock();self.proc=None;self.folder=None;self.api_index={};self.errors_done=threading.Event();self.errors_done.set()
-        self.state={'running':False,'phase':'Ready','message':'Enter a URL or source folder to begin.','percent':0,'checks':[],'logs':[],'auth':False,'summary':{},'files':[],'error':''}
-    def snapshot(self):
-        with self.lock:
-            data=json.loads(json.dumps(self.state))
->>>>>>> origin/main
             from quality import initial_rows,summary as quality_summary
             if 'quality_checks' not in data:data['quality_checks']=initial_rows()
             data['quality_summary']=quality_summary(data['quality_checks'])
+            from functional_report import functional_rows
+            data['functional_issues']=functional_rows(data.get('checks',[]))
+            from execution_diagnostics import analyze,classify
+            diagnostics=analyze(data.get('checks',[]))
+            data['execution_diagnostics']={k:v for k,v in diagnostics.items() if k!='cases'}
+            for c in data.get('checks',[]):
+                c['execution_class'],c['execution_reason'],c['execution_next_action']=classify(c)
             data['checks']=[present(c) for c in data.get('checks',[])]
             from defects import confirmed_issues
             data['developer_issues']=confirmed_issues(data.get('checks',[]))
-<<<<<<< HEAD
             data['issue_summary']={'unique':len(data['developer_issues']),'occurrences':sum(x['occurrences'] for x in data['developer_issues'])}
-=======
->>>>>>> origin/main
             from advanced import consolidate
             data['consolidated_findings']=consolidate(data.get('checks',[]))
             data['areas']=sorted({c['display_category'] for c in data['checks']})
             return data
-<<<<<<< HEAD
     def report_folder(self,run_id=''):
         run_id=str(run_id or '')
         if run_id and not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',run_id):raise ValueError('Invalid report identifier.')
@@ -66,6 +71,7 @@ class Worker:
         ready=report_is_current(folder/'AuditPilot_Report.pdf')
         recoverable=not self.state.get('running') and any((folder/n).is_file() for n in ('results.json','checks.jsonl'))
         files=[name for name in self.state.get('files',[]) if name!='AuditPilot_Report.pdf']
+        files.extend(name for name in ('ai-analysis.json','ai-usage.json','scenario-plan.json') if (folder/name).is_file())
         if ready:files.append('AuditPilot_Report.pdf')
         self.state['files']=list(dict.fromkeys(files))
         return {'ready':ready,'recoverable':recoverable,'run_id':folder.name,
@@ -76,7 +82,7 @@ class Worker:
         from model import data_root
         from report_task import read_results,report_is_current,valid_pdf
         with self.lock:
-            if self.folder or self.state.get('running'):return False
+            if self.folder or self.state.get('running') or self.state.get('report_retrying'):return False
             root=(data_root()/'runs').resolve()
             try:candidates=sorted(root.iterdir(),key=lambda p:p.name,reverse=True) if root.is_dir() else []
             except OSError:
@@ -121,8 +127,6 @@ class Worker:
         finally:
             with self.lock:self.state['report_retrying']=False
 
-=======
->>>>>>> origin/main
     def start(self,config):
         with self.lock:
             if self.state['running'] or self.state.get('report_retrying'):raise ValueError('An assessment or report recovery is already running.')
@@ -133,15 +137,11 @@ class Worker:
                 validate_url(url)
             if source and not Path(source).is_dir():raise ValueError('Source folder was not found on this computer. Enter its full local path.')
             self.folder=None;self.api_index={};self.errors_done.clear()
-<<<<<<< HEAD
-            self.state={'running':True,'phase':'Starting','message':'Starting automatic checks','percent':0,'checks':[],'logs':[],'auth':False,'summary':{},'files':[],'error':'','coverage':{},'api_results':[],'network_blocks':[],'browser_status':{'status':'Waiting' if url else 'Not requested','message':'Testing runs in a separate session. Use View testing flow to view it.' if url else 'No URL supplied: source-only analysis does not open a browser.'},'worker_errors':[]}
-=======
-            self.state={'running':True,'phase':'Starting','message':'Starting automatic checks','percent':0,'checks':[],'logs':[],'auth':False,'summary':{},'files':[],'error':'','coverage':{},'api_results':[],'network_blocks':[],'browser_status':{'status':'Waiting' if url else 'Not requested','message':'Chrome will open after initial document/source inventory.' if url else 'No URL supplied: source-only analysis does not open a browser.'},'worker_errors':[]}
->>>>>>> origin/main
+            self.state={'running':True,'phase':'Starting','message':'Starting automatic checks','percent':0,'checks':[],'logs':[],'auth':False,'summary':{},'files':[],'error':'','coverage':{},'api_results':[],'network_blocks':[],'browser_status':{'status':'Waiting' if url else 'Not requested','message':'Preparing a visible, separate Testing Chrome session.' if url else 'No URL supplied: source-only analysis does not open a browser.'},'worker_errors':[]}
             try:
                 self.proc=subprocess.Popen([sys.executable,'-u',str(ROOT/'app'/'engine.py')],cwd=str(ROOT),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
                 proc=self.proc
-                proc.stdin.write(json.dumps({'url':url,'source':source,'brief_path':config.get('brief_path',''),'archive_gaps':config.get('archive_gaps',[]),'allow_active':config.get('allow_active',False),'include_ai_suggestions':config.get('include_ai_suggestions',False)})+'\n');proc.stdin.flush()
+                proc.stdin.write(json.dumps({'url':url,'source':source,'brief_path':config.get('brief_path',''),'archive_gaps':config.get('archive_gaps',[]),'allow_active':config.get('allow_active',False),'include_ai_suggestions':config.get('include_ai_suggestions',False),'full_audit':config.get('full_audit',False),'show_browser':bool(url)})+'\n');proc.stdin.flush()
                 threading.Thread(target=self.read_errors,args=(proc,),daemon=True).start()
                 threading.Thread(target=self.read,args=(proc,),daemon=True).start()
             except Exception:
@@ -171,7 +171,6 @@ class Worker:
                 elif kind=='check':
                     self.state['checks'].append(event['check'])
                     self.state['summary']={status:sum(c['status']==status for c in self.state['checks']) for status in ('Passed','Failed','Needs Review','Blocked','Skipped')}
-<<<<<<< HEAD
                 elif kind=='check_updated':
                     for i,c in enumerate(self.state['checks']):
                         if c['id']==event['check']['id']:self.state['checks'][i]=event['check'];break
@@ -183,8 +182,6 @@ class Worker:
                 elif kind=='workflow_progress':self.state.update(phase='Workflow testing',message=event['scenario']+' — '+event['action']+' ('+event['status']+')')
                 elif kind=='data_activity':self.state['data_activity']=event['records']
                 elif kind=='regression':self.state['regression']=event['result']
-=======
->>>>>>> origin/main
                 elif kind=='quality_baseline':self.state['quality_checks']=event['checks'];self.state['quality_summary']=event['summary']
                 elif kind=='quality_update':
                     rows=self.state.setdefault('quality_checks',[])
@@ -203,10 +200,7 @@ class Worker:
                 elif kind=='findings':self.state['consolidated_findings']=event.get('findings',[])
                 elif kind=='document':self.state['document']=event.get('document',{})
                 elif kind=='document_tasks':self.state['document_tasks']=event.get('tasks',[])
-<<<<<<< HEAD
                 elif kind=='document_execution':self.state['document_execution']=event.get('cases',[])
-=======
->>>>>>> origin/main
                 elif kind=='auth':self.state.update(auth=True,auth_message=event.get('message','Complete login in the browser.'),auth_details={k:v for k,v in event.items() if k!='type'},auth_pending=bool(event.get('busy')))
                 elif kind=='auth_done':self.state.update(auth=False,auth_details={},auth_pending=False)
                 elif kind=='report_ready':
@@ -278,7 +272,7 @@ class Worker:
         with self.lock:folder=self.folder
         if not folder:raise FileNotFoundError('No assessment output is available.')
         path=(folder/name).resolve()
-        if not path.is_relative_to(folder) or path.suffix.lower() not in ('.pdf','.docx','.png','.json','.jsonl','.csv','.md') or not path.is_file():raise FileNotFoundError('Output file is unavailable.')
+        if not path.is_relative_to(folder) or path.suffix.lower() not in ('.pdf','.docx','.png','.json','.jsonl','.csv','.md','.xlsx') or not path.is_file():raise FileNotFoundError('Output file is unavailable.')
         return path
     def close(self):
         if self.proc and self.proc.poll() is None:
@@ -298,10 +292,6 @@ class Server(ThreadingHTTPServer):
     daemon_threads=True
     def __init__(self,port=8899,worker=None):
         self.worker=worker or Worker();self.key=secrets.token_urlsafe(32)
-<<<<<<< HEAD
-        if worker is None:self.worker.restore_latest()
-=======
->>>>>>> origin/main
         self.upload_dir=Path(tempfile.mkdtemp(prefix='auditpilot_uploads_'));self.uploads={};self.upload_lock=threading.Lock();self.upload_bytes=0
         super().__init__(('127.0.0.1',port),Handler)
         self.allowed_hosts={f'127.0.0.1:{self.server_port}',f'localhost:{self.server_port}'}
@@ -340,33 +330,36 @@ class Server(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     server_version='AuditPilotLocal'
     def log_message(self,*args):pass # Do not log auth payloads, URLs or cookies.
+    def handle(self):
+        # A cancelled browser poll can disconnect before headers or body are sent.
+        try:super().handle()
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):self.close_connection=True
     def send(self,status,data,content_type='application/json',cookie=False,filename=None):
         if isinstance(data,(dict,list)):data=json.dumps(data,ensure_ascii=True).encode()
         if isinstance(data,str):data=data.encode()
-        self.send_response(status);self.send_header('Content-Type',content_type);self.send_header('Content-Length',str(len(data)))
-        self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer')
-        self.send_header('Cross-Origin-Resource-Policy','same-origin')
-        self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
-        if cookie:self.send_header('Set-Cookie',f'auditpilot={self.server.key}; Path=/; HttpOnly; SameSite=Strict')
-        if filename:self.send_header('Content-Disposition','attachment; filename="'+filename+'"')
-        self.end_headers()
-        try:self.wfile.write(data)
-        except (BrokenPipeError,ConnectionResetError):pass
-<<<<<<< HEAD
+        try:
+            self.send_response(status);self.send_header('Content-Type',content_type);self.send_header('Content-Length',str(len(data)))
+            self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer')
+            self.send_header('Cross-Origin-Resource-Policy','same-origin')
+            self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+            if cookie:self.send_header('Set-Cookie',f'auditpilot={self.server.key}; Path=/; HttpOnly; SameSite=Strict')
+            if filename:self.send_header('Content-Disposition','attachment; filename="'+filename+'"')
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):self.close_connection=True
     def send_pdf(self,path):
         # Open once and stream from that handle; never load a whole PDF into RAM.
         with path.open('rb') as source:
-            self.send_response(200);self.send_header('Content-Type','application/pdf')
-            self.send_header('Content-Length',str(os.fstat(source.fileno()).st_size))
-            self.send_header('Content-Disposition','attachment; filename="AuditPilot_Report.pdf"')
-            self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
-            self.send_header('Cross-Origin-Resource-Policy','same-origin');self.send_header('Referrer-Policy','no-referrer')
-            self.end_headers()
-            try:shutil.copyfileobj(source,self.wfile,256*1024)
-            except (BrokenPipeError,ConnectionResetError,OSError):self.close_connection=True
+            try:
+                self.send_response(200);self.send_header('Content-Type','application/pdf')
+                self.send_header('Content-Length',str(os.fstat(source.fileno()).st_size))
+                self.send_header('Content-Disposition','attachment; filename="AuditPilot_Report.pdf"')
+                self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
+                self.send_header('Cross-Origin-Resource-Policy','same-origin');self.send_header('Referrer-Policy','no-referrer')
+                self.end_headers()
+                shutil.copyfileobj(source,self.wfile,256*1024)
+            except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):self.close_connection=True
 
-=======
->>>>>>> origin/main
     def scope(self):
         if self.headers.get('Host','') not in self.server.allowed_hosts:return False
         if self.headers.get('Sec-Fetch-Site')=='cross-site':return False
@@ -388,7 +381,27 @@ class Handler(BaseHTTPRequestHandler):
             p=WEB/path[1:];self.send(200,p.read_bytes(),'text/javascript' if p.suffix=='.js' else 'text/css');return
         if path=='/api/health':self.send(200,{'status':'ready','application':'AuditPilot','scope':'loopback'});return
         if not self.authenticated():self.send(401,{'error':'Open the local dashboard first'});return
-<<<<<<< HEAD
+        if path in ('/api/report/excel','/api/report/diagnostics'):
+            try:
+                worker=self.server.worker
+                run_id=urllib.parse.parse_qs(parts.query).get('run',[''])[0]
+                with worker.lock:
+                    if worker.state.get('running') or worker.state.get('report_retrying'):raise ValueError('Wait until testing and report recovery finish.')
+                    folder=worker.report_folder(run_id)
+                    from report_task import read_results
+                    result=read_results(folder)
+                    if path.endswith('/excel'):
+                        from excel_report import generate,FILENAME
+                        output=folder/FILENAME
+                        if not output.is_file():output=generate(result,folder)
+                        mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                    else:
+                        from execution_diagnostics import save
+                        output=save(result,folder);mime='application/json'
+                    self.send(200,output.read_bytes(),mime,filename=output.name)
+            except (ValueError,OSError,ImportError) as error:self.send(409,{'error':'Saved report unavailable: '+str(error)[:250]})
+            except Exception as error:self.send(500,{'error':'Report could not be generated: '+type(error).__name__})
+            return
         if path=='/api/report':
             try:
                 from report_task import report_is_current
@@ -401,8 +414,9 @@ class Handler(BaseHTTPRequestHandler):
             except PermissionError:self.send(403,{'error':'Windows denied access to the PDF. Check the saved run folder permissions.','code':'REPORT_STORAGE_DENIED'})
             except OSError:self.send(500,{'error':'The PDF could not be read from the saved run folder.','code':'REPORT_READ_FAILED'})
             return
-=======
->>>>>>> origin/main
+        if path=='/api/ai/status':
+            from ai_manager import public_status
+            self.send(200,public_status());return
         if path=='/api/state':
             snapshot=self.server.worker.snapshot()
             if snapshot.get('document') and not snapshot.get('document_tasks'):
@@ -424,27 +438,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200,('\ufeff'+out.getvalue()).encode('utf-8'),'text/csv; charset=utf-8',filename='issues.csv')
             return
         if path=='/api/prompt':
-<<<<<<< HEAD
             # Stable source-analysis instructions; uploaded workflow documents are test inputs, not the clipboard prompt.
             text=(ROOT/'resources'/'Testing_Prompt.md').read_text(encoding='utf-8-sig').strip()
-=======
-            uid=urllib.parse.parse_qs(parts.query).get('document',[''])[0]
-            if uid:
-                item=self.server.uploads.get(uid)
-                if not item or item['kind']!='document':self.send(404,{'error':'Document unavailable'});return
-                text=item['text']
-            else:text=(ROOT/'resources'/'Testing_Prompt.md').read_text(encoding='utf-8-sig').strip()
->>>>>>> origin/main
             self.send(200,{'text':text});return
         if path.startswith('/api/file/'):
             try:
                 name=urllib.parse.unquote(path[len('/api/file/'):]);p=self.server.worker.file(name)
-<<<<<<< HEAD
                 if p.name=='AuditPilot_Report.pdf':self.send_pdf(p)
                 else:self.send(200,p.read_bytes(),mimetypes.guess_type(p.name)[0] or 'application/octet-stream',filename=p.name)
-=======
-                self.send(200,p.read_bytes(),mimetypes.guess_type(p.name)[0] or 'application/octet-stream',filename=p.name)
->>>>>>> origin/main
             except (FileNotFoundError,OSError,ValueError):self.send(404,{'error':'File unavailable'})
             return
         self.send(404,{'error':'Not found'})
@@ -465,12 +466,22 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get('Content-Type','').split(';')[0]!='application/json':raise ValueError('JSON request required')
             data=json.loads(self.rfile.read(size))
             if not isinstance(data,dict):raise ValueError('JSON object required')
-            if self.path=='/api/start':
+            if self.path=='/api/dashboard/reset':
+                self.send(200,{'reset':self.server.worker.reset_dashboard()});return
+            elif self.path=='/api/dashboard/restore':
+                self.send(200,{'restored':self.server.worker.restore_latest()});return
+            elif self.path=='/api/start':
                 # Client cannot select private parser paths or inject worker options.
                 config={k:str(data[k]) for k in ('url','source') if k in data}
                 if 'allow_active' in data:
                     if not isinstance(data['allow_active'],bool):raise ValueError('Active-environment authorization must be a boolean.')
                     config['allow_active']=data['allow_active']
+                if 'include_ai_suggestions' in data:
+                    if not isinstance(data['include_ai_suggestions'],bool):raise ValueError('AI consent must be a boolean.')
+                    config['include_ai_suggestions']=data['include_ai_suggestions']
+                if 'full_audit' in data:
+                    if not isinstance(data['full_audit'],bool):raise ValueError('Audit mode must be a boolean.')
+                    config['full_audit']=data['full_audit']
                 for field,kind in (('document_id','document'),('project_id','source')):
                     uid=data.get(field)
                     if uid:
@@ -486,7 +497,6 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.server.worker.folder:raise ValueError('No assessment screenshots are available.')
                 from visual import approve
                 count=approve(self.server.worker.folder);self.send(200,{'ok':True,'approved':count});return
-<<<<<<< HEAD
             elif self.path=='/api/report/prepare':
                 try:prepared=self.server.worker.prepare_report(str(data.get('run_id','')))
                 except FileNotFoundError as error:self.send(404,{'error':str(error),'code':'REPORT_NOT_FOUND'});return
@@ -494,8 +504,6 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:self.send(500,{'error':'PDF recovery could not write to the saved run folder.','code':'REPORT_STORAGE_FAILED'});return
                 except RuntimeError:self.send(500,{'error':'PDF preparation did not produce a complete report. Saved results are retained.','code':'REPORT_PREPARATION_FAILED'});return
                 self.send(200,prepared);return
-=======
->>>>>>> origin/main
             elif self.path=='/api/retry-report':self.server.worker.retry_report()
             elif self.path=='/api/command':
                 if data.get('identity'):self.server.worker.command(str(data.get('action','')),str(data.get('value','')),str(data['identity']))

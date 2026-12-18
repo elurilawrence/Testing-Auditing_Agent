@@ -1,40 +1,443 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf" content="{{CSRF}}"><title>AuditPilot · Website testing</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
-<<<<<<< HEAD
-<body><aside><div class="brand"><span>◈</span> AuditPilot</div><p class="eyebrow">WEBSITE & DASHBOARD TESTING</p><nav aria-label="Results navigation"><button data-tab="checks" class="selected">Test results</button><button data-tab="quality" role="tab" aria-selected="false">Fixed quality checks (28)</button><button data-tab="pages">Pages & modules</button><button data-tab="api">API calls</button><button data-tab="tasks">Live checks</button><button data-tab="issues">Issues & downloads</button><button data-tab="tools">Tool coverage</button><button data-tab="logs">Activity log</button><button data-tab="coverage">What gets tested</button></nav><div class="aside-bottom"><strong>TEST SAFELY</strong><p>Page checks by default.<br>Pages that need access are listed.</p><small>LOCAL WORKSPACE · v2.0.0</small></div></aside>
-<main><header><div><h1>Understand. Test. Find what needs fixing.</h1><p>Upload a testing document, open your application, and follow every observed check in one place.</p></div><span class="badge">LIVE TEST RESULTS</span></header>
-<form id="target" class="card target"><label>Website or dashboard URL<input id="url" type="url" placeholder="https://your-app.com or http://localhost:4200"></label><label class="document-label">Upload testing document<span id="document-drop" class="document-drop"><span class="drop-title">Drag &amp; drop document here</span><span class="drop-subtitle" id="drop-subtitle">or browse files</span><input id="document" type="file" aria-describedby="upload-note" accept=".txt,.md,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.html,.htm,.xml,.csv,.json,.yaml,.yml,.rtf,.zip"></span></label><button id="copy-prompt" type="button">Copy prompt</button><button id="start" class="primary" type="submit">Start testing</button><p class="hint" id="upload-note">Copy prompt to generate Application_Workflow.md from source code, then upload that workflow document for testing. Only the 28 checks in Quality Check Report.xlsx are included. Maximum 16 MB per file.</p><details class="project-options"><summary>Add source code for deeper analysis (optional)</summary><div class="project-inputs"><label>Project folder on this computer<input id="source" placeholder="D:\Projects\YourApplication" autocomplete="off"></label><label>Or upload a source ZIP<input id="project" type="file" accept=".zip"></label></div><p class="hint" id="project-note">Source is inspected without running it. ZIP files can contain nested ZIPs within safe limits.</p></details><label class="active-permission"><input id="allow-active" type="checkbox"> I authorize bounded active checks on this isolated test environment.</label><p class="hint">Active checks additionally require a current target-hosted test-environment declaration. No declaration means observation mode; writes/deletes additionally need document fixtures and a declared disposable CRUD collection. No production stress tests.</p><p class="hint">Documents: TXT, MD, PDF with text, DOCX, XLSX, PPTX, ODT/ODS/ODP, HTML, XML, CSV, JSON, YAML and RTF. Scans/images need OCR; legacy DOC needs conversion. Only test applications you are authorized to inspect.</p></form><div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<html lang="en">
 
-<section class="kpis" aria-label="Live result filters"><button type="button" class="card metric selected" data-status="All outcomes" aria-pressed="true"><span>All checks</span><strong id="total">0</strong><small id="skipped-note">Click to see all results</small></button><button type="button" class="card metric passed" data-status="Passed" aria-pressed="false"><span>Passed</span><strong id="passed">0</strong><small>Working in the checked scenario</small></button><button type="button" class="card metric failed" data-status="Failed" aria-pressed="false"><span>Failed checks</span><strong id="failed">0</strong><small>Confirmed check failures</small></button><button type="button" class="card metric review" data-status="Needs Review" aria-pressed="false"><span>Check manually</span><strong id="review">0</strong><small>Possible issues to verify</small></button><button type="button" class="card metric blocked" data-status="Blocked" aria-pressed="false"><span>Not tested</span><strong id="blocked">0</strong><small>Access or safe setup was missing</small></button></section>
-<section class="card progress-card"><div class="progress-top"><strong id="phase">Ready to test</strong><div class="browser-actions"><button id="show-browser-current" disabled>View testing flow</button><button id="stop" disabled>Stop & save results</button></div></div><p id="message" aria-live="polite">Enter a URL, project folder, or both.</p><p id="completion" class="hint">Completed checks will appear here.</p><p class="completion-count"><strong id="completed-checks">0</strong> checks completed · result shown separately</p><progress id="progress" max="100" value="0" aria-label="Testing progress"></progress><p id="error" role="alert" hidden></p></section>
-<section id="browser-panel" class="card browser-panel" aria-live="polite"><h2>Testing Chrome: <span id="browser-state">Not started</span></h2><p id="browser-info">Testing uses a separate session. Viewing Chrome is optional: click View testing flow. Login controls remain available in this dashboard.</p></section><section class="coverage-strip" aria-label="Live coverage"><div><span>Pages / modules found</span><strong id="pages-found">0</strong></div><div><span>Checked</span><strong id="pages-checked">0</strong></div><div><span>Waiting</span><strong id="pages-waiting">0</strong></div><div><span>API endpoints seen</span><strong id="apis-found">0</strong></div><button id="show-pages">View page coverage →</button></section>
-<section id="auth" class="card" hidden><h2 id="auth-title">Sign-in needed</h2><p id="auth-message">Complete the current sign-in step.</p><p id="auth-error" role="alert" hidden></p><div class="login-row" id="identity-row"><label id="identity-label" for="identity">Username / phone</label><input id="identity" aria-label="Username or phone" autocomplete="off"><button type="button" id="send-identity">Continue</button></div><div class="login-row" id="code-row" hidden><label id="code-label" for="secret">Code</label><input id="secret" type="password" aria-label="Sign-in value" autocomplete="off"><button type="button" id="send-secret" class="primary">Sign in</button></div><div class="login-row"><button id="show-browser">View testing flow</button><button id="continue">Continue after browser login</button><button id="skip-login">Skip this login</button></div><small>Phone login: request OTP first, then enter the received code. Password login: enter username and password before signing in. Values are cleared after submission and excluded from reports.</small></section>
-<section class="live-overview"><div class="card live-list"><h2>Pages & modules</h2><p class="hint">Checked = available safe checks ran; business acceptance still needs evidence.</p><ul id="module-preview"><li>Waiting for application discovery.</li></ul></div><div class="card live-list"><h2>API endpoints</h2><p class="hint">Real responses from opened pages, with failures shown.</p><ul id="endpoint-preview"><li>Waiting for API traffic.</li></ul></div></section><section class="results card"><div class="tabs" role="tablist"><button class="selected" data-tab="checks" role="tab" aria-selected="true">Results</button><button data-tab="quality" role="tab" aria-selected="false">Fixed quality checks (28)</button><button data-tab="pages" role="tab" aria-selected="false">Pages & modules</button><button data-tab="api" role="tab" aria-selected="false">API calls</button><button data-tab="tasks" role="tab" aria-selected="false">Live checks</button><button data-tab="issues" role="tab" aria-selected="false">Issues</button><button data-tab="tools" role="tab" aria-selected="false">Tools</button><button data-tab="logs" role="tab" aria-selected="false">Activity</button><button data-tab="coverage" role="tab" aria-selected="false">Coverage</button></div>
-<div id="tab-checks" class="tab-panel"><div class="filters"><input id="search" aria-label="Search results" placeholder="Search a page, module, check or error…"><select id="area" aria-label="Filter result area"><option>All areas</option></select><select id="filter" aria-label="Filter outcomes"><option value="All outcomes">All results</option><option value="Passed">Passed</option><option value="Failed">Failed</option><option value="Needs Review">Check manually</option><option value="Blocked">Not tested</option><option value="Skipped">Skipped</option></select></div><p id="result-hint" class="hint">Click any result card above to filter this list.</p><div id="area-summary" class="area-summary"></div><div class="table-scroll"><table><thead><tr><th>Result</th><th>Area</th><th>Page / module</th><th>What was checked</th><th>Priority</th></tr></thead><tbody id="checks"><tr><td colspan="5" class="empty">Results will appear as testing progresses.</td></tr></tbody></table></div><section id="detail"><p class="muted">Select a result to see what was expected, what happened and how to investigate.</p></section></div>
-<div id="tab-quality" class="tab-panel" hidden><h2>Fixed quality checks</h2><p class="hint">The 28 requirements in Quality Check Report.xlsx replace the earlier Excel checklist. Uploaded workflow documents add tests. Completed means an observation ran within its stated scope; the full requirement may still need review.</p><p id="quality-summary" aria-live="polite">Loading fixed checklist…</p><div class="filters"><input id="quality-search" aria-label="Search fixed quality checks" placeholder="Find a checkpoint, number or reason…"><select id="quality-filter" aria-label="Filter fixed quality checks"><option>All fixed checks</option><option>Completed</option><option>Waiting</option><option>Blocked</option><option>Not applicable</option><option>Passed</option><option>Failed</option><option>Needs Review</option></select></div><div class="table-scroll quality-table"><table><thead><tr><th>Original checkpoint</th><th>Execution</th><th>Result</th><th>What was verified / remaining scope</th><th>Evidence</th></tr></thead><tbody id="quality-checks"></tbody></table></div></div>
-<div id="tab-pages" class="tab-panel" hidden><div class="panel-heading"><div><h2>Page and module coverage</h2><p id="coverage-summary">Discovered links, menus, cards and tabs appear here.</p></div><input id="page-search" aria-label="Search page coverage" placeholder="Find a page or module…"></div><p class="hint">“Checked” means the available safe checks ran. It does not prove that every business workflow passed. Hidden/unlinked pages may need source routes or additional access.</p><div class="table-scroll coverage-table"><table><thead><tr><th>Page / module</th><th>Opened through</th><th>Status</th><th>URL</th><th>Checks</th><th>Screen sizes</th><th>Notes</th></tr></thead><tbody id="pages"><tr><td colspan="7" class="empty">No pages discovered yet.</td></tr></tbody></table></div></div>
-<div id="tab-api" class="tab-panel" hidden><h2>API requests made by opened pages</h2><p id="api-summary">Backend API calls appear here as they run.</p><p class="hint">Static JavaScript, CSS, images and asset JSON are excluded. A successful request does not prove its business data is correct.</p><div class="table-scroll"><table><thead><tr><th>Method</th><th>HTTP status</th><th>Response time</th><th>Endpoint</th><th>Requested from</th><th>Details / why not sent</th></tr></thead><tbody id="api-calls"><tr><td colspan="5" class="empty">No backend API calls observed yet.</td></tr></tbody></table></div></div>
-<div id="tab-tasks" class="tab-panel" hidden><h2>Data entry and workflow execution</h2><p id="regression-info"></p><section id="workflow-execution"></section><h2>Live check execution</h2><p id="task-summary">Actual checks appear here as they run.</p><p class="hint">Completed means this check ran. Its result can be Passed, Failed or Needs review. Blocked/Skipped checks did not complete and include a reason.</p><div class="table-scroll"><table><thead><tr><th>Execution</th><th>Result</th><th>Actual check</th><th>What happened</th></tr></thead><tbody id="tasks"><tr><td colspan="4" class="empty">Start testing to see actual check execution.</td></tr></tbody></table></div><details class="requested-coverage"><summary id="document-coverage-summary">Document requirements — coverage and remaining work</summary><p class="hint">These are requested requirements, not executed test cases. Related evidence does not prove a whole document section is fulfilled.</p><div class="table-scroll"><table><thead><tr><th>Requested section</th><th>Coverage evidence</th><th>Remaining work</th></tr></thead><tbody id="document-requirements"></tbody></table></div></details></div>
-<div id="tab-issues" class="tab-panel" hidden><div class="panel-heading"><h2>Confirmed application defects</h2><p id="issue-counts">0 unique issues</p></div><p class="hint">Only confirmed failures are shown. Incomplete tests remain in the testing results.</p><div class="table-scroll"><table><thead><tr><th>Issue</th><th>Type</th><th>Priority</th><th>Page / module</th><th>What happened / expected result</th></tr></thead><tbody id="issues"><tr><td colspan="5" class="empty">No issues recorded yet.</td></tr></tbody></table></div></div>
-<div id="tab-tools" class="tab-panel" hidden><div class="panel-heading"><h2>Tool execution & coverage</h2><button id="approve-baseline">Approve captured screenshots as visual baseline</button></div><p class="hint">Approve only after reviewing the screenshots in the completed report. Approval is not a pass for business functionality. Missing tools/prerequisites remain visible.</p><div class="table-scroll"><table><thead><tr><th>Tool</th><th>Status</th><th>Details / limitations</th></tr></thead><tbody id="tool-runs"><tr><td colspan="3" class="empty">Tool execution will appear here.</td></tr></tbody></table></div></div><pre id="tab-logs" class="tab-panel" hidden>No activity yet.</pre>
-<div id="tab-coverage" class="tab-panel coverage" hidden><h2>What gets tested</h2><p><b>Pages and modules:</b> same-site links, navigation buttons, nested menus, cards and tabs are discovered. Each discovered module receives its page, field, API, accessibility and screen-size checks before the next module is opened. Menu navigation reuses the current session; there is no second reload pass for screen sizes.</p><p><b>Missing pages:</b> a detected 404 or custom page-not-found screen can be refreshed once per URL for the entire scan, then the requested page/module is retried. If it is still missing, the issue is reported and other queued pages continue. Original evidence is kept. Login/form submissions are never resubmitted.</p><p><b>Page features:</b> page loading, menu/tab navigation, dropdown options, visible tables, bounded read-only search/filter/sort/pagination interactions, declared browser validation, image loading and JavaScript errors. Ambiguous changes and unavailable controls do not count as functional passes.</p><p><b>API calls:</b> actual backend requests are recorded with response status and timing. JSON formatting and available inline API specifications are checked. Unknown business rules are not guessed.</p><p><b>Security and speed:</b> HTTPS, headers, session observations, grouped offline ZAP header observations, loading times, source patterns, dependencies and SQLite checks where available.</p><p><b>Additional tools:</b> Opengrep source rules, captured-JavaScript Retire/Gitleaks, current-page Lighthouse snapshot, and approved-baseline Pixelmatch run when available. Tools tab shows actual execution and missing prerequisites. No tool installation alone counts as execution.</p><h3>Safe limits</h3><p>The scan follows discovered navigation up to 250 unique pages/states and 45 minutes. Infinite calendars, duplicate states, external links, file downloads and unsafe actions are excluded. Waiting or inaccessible items remain visible in page coverage.</p><p>Ordinary target-page POST data reads are classified using API names and request bodies. Known write operations and unknown requests are held back. This classification does not prove server-side behavior. Sign in inside the testing browser for protected modules; it has a separate session from other Chrome windows. Skipping login does not count those modules as passed.</p><p>Generated read-only API tests, bounded path discovery/exposure checks and a tiny read-load probe require current isolated-environment authorization. Native mobile, active exploitation, stress/capacity testing, Document-defined REST CRUD runs only against explicitly allowed isolated test collections with unique test markers. Ambiguous business workflows and cross-role fixture provisioning remain blocked. The optional local AI summary may be unavailable; its suggestions need review.</p><h3>Privacy and setup</h3><p>Processing is local. ZAP receives sanitized same-origin response headers after browsing; it does not proxy application traffic or inspect bodies/cookies. Dependency names/versions can be queried against OSV. Screenshots mask inputs but can contain displayed personal/business data. Review exports before sharing. Run tools setup once for scanner/model components; missing components are listed as not tested.</p></div></section>
-=======
-<body><aside><div class="brand"><span>◈</span> AuditPilot</div><p class="eyebrow">WEBSITE & DASHBOARD TESTING</p><nav aria-label="Results navigation"><button data-tab="checks" class="selected">Test results</button><button data-tab="quality" role="tab" aria-selected="false">Fixed quality checks (103)</button><button data-tab="pages">Pages & modules</button><button data-tab="api">API calls</button><button data-tab="tasks">Live checks</button><button data-tab="issues">Issues & downloads</button><button data-tab="tools">Tool coverage</button><button data-tab="logs">Activity log</button><button data-tab="coverage">What gets tested</button></nav><div class="aside-bottom"><strong>TEST SAFELY</strong><p>Page checks by default.<br>Pages that need access are listed.</p><small>LOCAL WORKSPACE · v1.8.4</small></div></aside>
-<main><header><div><h1>Understand. Test. Find what needs fixing.</h1><p>Upload a testing document, open your application, and follow every observed check in one place.</p></div><span class="badge">LIVE TEST RESULTS</span></header>
-<form id="target" class="card target"><label>Website or dashboard URL<input id="url" type="url" placeholder="https://your-app.com or http://localhost:4200"></label><label class="document-label">Upload testing document<span id="document-drop" class="document-drop"><span class="drop-title">Drag &amp; drop document here</span><span class="drop-subtitle" id="drop-subtitle">or browse files</span><input id="document" type="file" aria-describedby="upload-note" accept=".txt,.md,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.html,.htm,.xml,.csv,.json,.yaml,.yml,.rtf,.zip"></span></label><button id="copy-prompt" type="button">Copy prompt</button><button id="start" class="primary" type="submit">Start testing</button><p class="hint" id="upload-note">Built-in testing prompt is ready. Upload a document for additional requirements. The 103 fixed Excel quality checks are always included. Maximum 16 MB per file.</p><details class="project-options"><summary>Add source code for deeper analysis (optional)</summary><div class="project-inputs"><label>Project folder on this computer<input id="source" placeholder="D:\Projects\YourApplication" autocomplete="off"></label><label>Or upload a source ZIP<input id="project" type="file" accept=".zip"></label></div><p class="hint" id="project-note">Source is inspected without running it. ZIP files can contain nested ZIPs within safe limits.</p></details><label class="active-permission"><input id="allow-active" type="checkbox"> I authorize bounded active checks on this isolated test environment.</label><p class="hint">Active checks additionally require a current target-hosted test-environment declaration. No declaration means observation mode; no write/delete or stress tests.</p><p class="hint">Documents: TXT, MD, PDF with text, DOCX, XLSX, PPTX, ODT/ODS/ODP, HTML, XML, CSV, JSON, YAML and RTF. Scans/images need OCR; legacy DOC needs conversion. Only test applications you are authorized to inspect.</p></form><div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="csrf" content="{{CSRF}}">
+    <title>AuditPilot · Website testing</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+</head>
 
-<section class="kpis" aria-label="Live result filters"><button type="button" class="card metric selected" data-status="All outcomes" aria-pressed="true"><span>All checks</span><strong id="total">0</strong><small id="skipped-note">Click to see all results</small></button><button type="button" class="card metric passed" data-status="Passed" aria-pressed="false"><span>Passed</span><strong id="passed">0</strong><small>Working in the checked scenario</small></button><button type="button" class="card metric failed" data-status="Failed" aria-pressed="false"><span>Failed</span><strong id="failed">0</strong><small>Confirmed check failures</small></button><button type="button" class="card metric review" data-status="Needs Review" aria-pressed="false"><span>Check manually</span><strong id="review">0</strong><small>Possible issues to verify</small></button><button type="button" class="card metric blocked" data-status="Blocked" aria-pressed="false"><span>Not tested</span><strong id="blocked">0</strong><small>Access or safe setup was missing</small></button></section>
-<section class="card progress-card"><div class="progress-top"><strong id="phase">Ready to test</strong><div class="browser-actions"><button id="show-browser-current" disabled>Show testing Chrome</button><button id="stop" disabled>Stop & save results</button></div></div><p id="message" aria-live="polite">Enter a URL, project folder, or both.</p><p id="completion" class="hint">Completed checks will appear here.</p><p class="completion-count"><strong id="completed-checks">0</strong> checks completed · result shown separately</p><progress id="progress" max="100" value="0" aria-label="Testing progress"></progress><p id="error" role="alert" hidden></p></section>
-<section id="browser-panel" class="card browser-panel" aria-live="polite"><h2>Testing Chrome: <span id="browser-state">Not started</span></h2><p id="browser-info">Provide a website/dashboard URL to open a separate visible testing browser.</p></section><section class="coverage-strip" aria-label="Live coverage"><div><span>Pages / modules found</span><strong id="pages-found">0</strong></div><div><span>Checked</span><strong id="pages-checked">0</strong></div><div><span>Waiting</span><strong id="pages-waiting">0</strong></div><div><span>API endpoints seen</span><strong id="apis-found">0</strong></div><button id="show-pages">View page coverage →</button></section>
-<section id="auth" class="card" hidden><h2 id="auth-title">Sign-in needed</h2><p id="auth-message">Complete the current sign-in step.</p><p id="auth-error" role="alert" hidden></p><div class="login-row" id="identity-row"><label id="identity-label" for="identity">Username / phone</label><input id="identity" aria-label="Username or phone" autocomplete="off"><button type="button" id="send-identity">Continue</button></div><div class="login-row" id="code-row" hidden><label id="code-label" for="secret">Code</label><input id="secret" type="password" aria-label="Sign-in value" autocomplete="off"><button type="button" id="send-secret" class="primary">Sign in</button></div><div class="login-row"><button id="show-browser">Show testing browser</button><button id="continue">Continue after browser login</button><button id="skip-login">Skip this login</button></div><small>Phone login: request OTP first, then enter the received code. Password login: enter username and password before signing in. Values are cleared after submission and excluded from reports.</small></section>
-<section class="live-overview"><div class="card live-list"><h2>Pages & modules</h2><p class="hint">Checked = available safe checks ran; business acceptance still needs evidence.</p><ul id="module-preview"><li>Waiting for application discovery.</li></ul></div><div class="card live-list"><h2>API endpoints</h2><p class="hint">Real responses from opened pages, with failures shown.</p><ul id="endpoint-preview"><li>Waiting for API traffic.</li></ul></div></section><section class="results card"><div class="tabs" role="tablist"><button class="selected" data-tab="checks" role="tab" aria-selected="true">Results</button><button data-tab="quality" role="tab" aria-selected="false">Fixed quality checks (103)</button><button data-tab="pages" role="tab" aria-selected="false">Pages & modules</button><button data-tab="api" role="tab" aria-selected="false">API calls</button><button data-tab="tasks" role="tab" aria-selected="false">Live checks</button><button data-tab="issues" role="tab" aria-selected="false">Issues</button><button data-tab="tools" role="tab" aria-selected="false">Tools</button><button data-tab="logs" role="tab" aria-selected="false">Activity</button><button data-tab="coverage" role="tab" aria-selected="false">Coverage</button></div>
-<div id="tab-checks" class="tab-panel"><div class="filters"><input id="search" aria-label="Search results" placeholder="Search a page, module, check or error…"><select id="area" aria-label="Filter result area"><option>All areas</option></select><select id="filter" aria-label="Filter outcomes"><option value="All outcomes">All results</option><option value="Passed">Passed</option><option value="Failed">Failed</option><option value="Needs Review">Check manually</option><option value="Blocked">Not tested</option><option value="Skipped">Skipped</option></select></div><p id="result-hint" class="hint">Click any result card above to filter this list.</p><div id="area-summary" class="area-summary"></div><div class="table-scroll"><table><thead><tr><th>Result</th><th>Area</th><th>Page / module</th><th>What was checked</th><th>Priority</th></tr></thead><tbody id="checks"><tr><td colspan="5" class="empty">Results will appear as testing progresses.</td></tr></tbody></table></div><section id="detail"><p class="muted">Select a result to see what was expected, what happened and how to investigate.</p></section></div>
-<div id="tab-quality" class="tab-panel" hidden><h2>Fixed quality checks</h2><p class="hint">All 103 requirements from Quality_Checks.xlsx are included for every URL and source assessment. Uploaded documents add requirements. Original numbering gaps are preserved. Completed means an observation ran within its stated scope; the full requirement may still need review.</p><p id="quality-summary" aria-live="polite">Loading fixed checklist…</p><div class="filters"><input id="quality-search" aria-label="Search fixed quality checks" placeholder="Find a checkpoint, number or reason…"><select id="quality-filter" aria-label="Filter fixed quality checks"><option>All fixed checks</option><option>Completed</option><option>Waiting</option><option>Blocked</option><option>Not applicable</option><option>Passed</option><option>Failed</option><option>Needs Review</option></select></div><div class="table-scroll quality-table"><table><thead><tr><th>Original checkpoint</th><th>Execution</th><th>Result</th><th>What was verified / remaining scope</th><th>Evidence</th></tr></thead><tbody id="quality-checks"></tbody></table></div></div>
-<div id="tab-pages" class="tab-panel" hidden><div class="panel-heading"><div><h2>Page and module coverage</h2><p id="coverage-summary">Discovered links, menus, cards and tabs appear here.</p></div><input id="page-search" aria-label="Search page coverage" placeholder="Find a page or module…"></div><p class="hint">“Checked” means the available safe checks ran. It does not prove that every business workflow passed. Hidden/unlinked pages may need source routes or additional access.</p><div class="table-scroll coverage-table"><table><thead><tr><th>Page / module</th><th>Opened through</th><th>Status</th><th>URL</th><th>Checks</th><th>Screen sizes</th><th>Notes</th></tr></thead><tbody id="pages"><tr><td colspan="7" class="empty">No pages discovered yet.</td></tr></tbody></table></div></div>
-<div id="tab-api" class="tab-panel" hidden><h2>API requests made by opened pages</h2><p id="api-summary">Backend API calls appear here as they run.</p><p class="hint">Static JavaScript, CSS, images and asset JSON are excluded. A successful request does not prove its business data is correct.</p><div class="table-scroll"><table><thead><tr><th>Method</th><th>HTTP status</th><th>Response time</th><th>Endpoint</th><th>Requested from</th><th>Details / why not sent</th></tr></thead><tbody id="api-calls"><tr><td colspan="5" class="empty">No backend API calls observed yet.</td></tr></tbody></table></div></div>
-<div id="tab-tasks" class="tab-panel" hidden><h2>Live check execution</h2><p id="task-summary">Actual checks appear here as they run.</p><p class="hint">Completed means this check ran. Its result can be Passed, Failed or Needs review. Blocked/Skipped checks did not complete and include a reason.</p><div class="table-scroll"><table><thead><tr><th>Execution</th><th>Result</th><th>Actual check</th><th>What happened</th></tr></thead><tbody id="tasks"><tr><td colspan="4" class="empty">Start testing to see actual check execution.</td></tr></tbody></table></div><details class="requested-coverage"><summary id="document-coverage-summary">Document requirements — coverage and remaining work</summary><p class="hint">These are requested requirements, not executed test cases. Related evidence does not prove a whole document section is fulfilled.</p><div class="table-scroll"><table><thead><tr><th>Requested section</th><th>Coverage evidence</th><th>Remaining work</th></tr></thead><tbody id="document-requirements"></tbody></table></div></details></div>
-<div id="tab-issues" class="tab-panel" hidden><div class="panel-heading"><h2>Confirmed application defects</h2></div><p class="hint">Only confirmed failures are shown. Incomplete tests remain in the testing results.</p><div class="table-scroll"><table><thead><tr><th>Issue</th><th>Type</th><th>Priority</th><th>Page / module</th><th>What happened / next step</th></tr></thead><tbody id="issues"><tr><td colspan="5" class="empty">No issues recorded yet.</td></tr></tbody></table></div></div>
-<div id="tab-tools" class="tab-panel" hidden><div class="panel-heading"><h2>Tool execution & coverage</h2><button id="approve-baseline">Approve captured screenshots as visual baseline</button></div><p class="hint">Approve only after reviewing the screenshots in the completed report. Approval is not a pass for business functionality. Missing tools/prerequisites remain visible.</p><div class="table-scroll"><table><thead><tr><th>Tool</th><th>Status</th><th>Details / limitations</th></tr></thead><tbody id="tool-runs"><tr><td colspan="3" class="empty">Tool execution will appear here.</td></tr></tbody></table></div></div><pre id="tab-logs" class="tab-panel" hidden>No activity yet.</pre>
-<div id="tab-coverage" class="tab-panel coverage" hidden><h2>What gets tested</h2><p><b>Pages and modules:</b> same-site links, navigation buttons, nested menus, cards and tabs are discovered. Each discovered module receives its page, field, API, accessibility and screen-size checks before the next module is opened. Menu navigation reuses the current session; there is no second reload pass for screen sizes.</p><p><b>Missing pages:</b> a detected 404 or custom page-not-found screen can be refreshed once per URL for the entire scan, then the requested page/module is retried. If it is still missing, the issue is reported and other queued pages continue. Original evidence is kept. Login/form submissions are never resubmitted.</p><p><b>Page features:</b> page loading, menu/tab navigation, dropdown options, visible tables, bounded read-only search/filter/sort/pagination interactions, declared browser validation, image loading and JavaScript errors. Ambiguous changes and unavailable controls do not count as functional passes.</p><p><b>API calls:</b> actual backend requests are recorded with response status and timing. JSON formatting and available inline API specifications are checked. Unknown business rules are not guessed.</p><p><b>Security and speed:</b> HTTPS, headers, session observations, grouped passive scanner findings, loading times, source patterns, dependencies and SQLite checks where available.</p><p><b>Additional tools:</b> Opengrep source rules, captured-JavaScript Retire/Gitleaks, current-page Lighthouse snapshot, and approved-baseline Pixelmatch run when available. Tools tab shows actual execution and missing prerequisites. No tool installation alone counts as execution.</p><h3>Safe limits</h3><p>The scan follows discovered navigation up to 250 unique pages/states and 45 minutes. Infinite calendars, duplicate states, external links, file downloads and unsafe actions are excluded. Waiting or inaccessible items remain visible in page coverage.</p><p>Ordinary target-page POST data reads are classified using API names and request bodies. Known write operations and unknown requests are held back. This classification does not prove server-side behavior. Sign in inside the testing browser for protected modules; it has a separate session from other Chrome windows. Skipping login does not count those modules as passed.</p><p>Generated read-only API tests, bounded path discovery/exposure checks and a tiny read-load probe require current isolated-environment authorization. Native mobile, active exploitation, stress/capacity testing, transactional CRUD and cross-role fixture provisioning remain unsupported. The optional local AI summary may be unavailable; its suggestions need review.</p><h3>Privacy and setup</h3><p>Processing is local. Dependency names/versions can be queried against OSV. Screenshots mask inputs but can contain displayed personal/business data. Review exports before sharing. Run tools setup once for scanner/model components; missing components are listed as not tested.</p></div></section>
->>>>>>> origin/main
-<footer><span id="saved">PDF report will be available after testing.</span><div id="reports"></div></footer></main></body></html>
+<body>
+    <aside>
+        <div class="brand"><span>◈</span> AuditPilot</div>
+        <p class="eyebrow">WEBSITE & DASHBOARD TESTING</p>
+        <nav aria-label="Results navigation"><button data-tab="checks" class="selected">Test results</button><button
+                data-tab="quality" role="tab" aria-selected="false">Fixed quality checks (28)</button><button
+                data-tab="pages">Pages & modules</button><button data-tab="api">API calls</button><button
+                data-tab="tasks">Live checks</button><button data-tab="issues">Issues & downloads</button><button
+                data-tab="tools">Tool coverage</button><button data-tab="logs">Activity log</button><button
+                data-tab="coverage">What gets tested</button></nav>
+        <div class="aside-bottom"><strong>TEST SAFELY</strong>
+            <p>Page checks by default.<br>Pages that need access are listed.</p><small>LOCAL WORKSPACE · v2.0.0</small>
+        </div>
+    </aside>
+    <main>
+        <header>
+            <div>
+                <h1>Understand. Test. Find what needs fixing.</h1>
+                <p>Upload a testing document, open your application, and follow every observed check in one place.</p>
+            </div><span class="badge">LIVE TEST RESULTS</span>
+        </header>
+        <form id="target" class="card target"><label>Website or dashboard URL<input id="url" type="url"
+                    placeholder="https://your-app.com or http://localhost:4200"></label><label
+                class="document-label">Upload testing document<span id="document-drop" class="document-drop"><span
+                        class="drop-title">Drag &amp; drop document here</span><span class="drop-subtitle"
+                        id="drop-subtitle">or browse files</span><input id="document" type="file"
+                        aria-describedby="upload-note"
+                        accept=".txt,.md,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.html,.htm,.xml,.csv,.json,.yaml,.yml,.rtf,.zip"></span></label><button
+                id="copy-prompt" type="button">Copy prompt</button><button id="start" class="primary" type="submit"
+                disabled>Start testing</button>
+            <p class="hint" id="upload-note">Copy prompt to generate Application_Workflow.md from source code, then
+                upload that workflow document for testing. Functional testing follows discovered controls and executable
+                document cases. Maximum 16 MB per file.</p>
+            <details class="project-options">
+                <summary>Add source code for deeper analysis (optional)</summary>
+                <div class="project-inputs"><label>Project folder on this computer<input id="source"
+                            placeholder="D:\Projects\YourApplication" autocomplete="off"></label><label>Or upload a
+                        source ZIP<input id="project" type="file" accept=".zip"></label></div>
+                <p class="hint" id="project-note">Source is inspected without running it. ZIP files can contain nested
+                    ZIPs within safe limits.</p>
+            </details><label class="active-permission"><input id="allow-active" type="checkbox"> I authorize bounded
+                active checks on this isolated test environment.</label>
+            <p class="hint">Active checks additionally require a current target-hosted test-environment declaration. No
+                declaration means observation mode; writes/deletes and Excel uploads additionally need document fixtures
+                and declared disposable endpoints. No production stress tests.</p>
+            <p class="hint">Documents: TXT, MD, PDF with text, DOCX, XLSX, PPTX, ODT/ODS/ODP, HTML, XML, CSV, JSON, YAML
+                and RTF. Scans/images need OCR; legacy DOC needs conversion. Only test applications you are authorized
+                to inspect.</p><label class="active-permission"><input id="full-audit" type="checkbox"> Include
+                comprehensive visual, accessibility and browser scanner checks (optional)</label>
+            <p class="hint">Engine revision: Single-pass 2026-12-16. Default: functional-first testing. Optional audits
+                take longer; their findings stay separate from functional bugs.</p>
+            <details class="project-options" id="ai-settings">
+                <summary>Cloud AI assistance (optional)</summary><label class="active-permission"><input id="include-ai"
+                        type="checkbox"> Allow cloud AI to analyze anonymized testing signals for this run.</label>
+                <p class="hint">No source, screenshots, credentials, raw logs or URLs are sent. AI cannot change test
+                    verdicts. Configure your own free-plan keys in the local .env file; no model download is required.
+                </p>
+                <div id="ai-status" aria-live="polite">Checking AI configuration…</div><button type="button"
+                    id="refresh-ai">Refresh AI configuration</button>
+                <p class="hint">Use only unbilled accounts; free quotas and eligibility vary. See AI_SETUP.md.</p>
+            </details>
+        </form>
+        <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+        <section class="kpis" aria-label="Live result filters"><button type="button" class="card metric selected"
+                data-status="All outcomes" aria-pressed="true"><span>All checks</span><strong
+                    id="total">0</strong><small id="skipped-note">Click to see all results</small></button><button
+                type="button" class="card metric passed" data-status="Passed"
+                aria-pressed="false"><span>Passed</span><strong id="passed">0</strong><small>Working in the checked
+                    scenario</small></button><button type="button" class="card metric failed"
+                data-status="Application bug" aria-pressed="false"><span>Application bugs</span><strong
+                    id="failed">0</strong><small>Unique confirmed functional defects</small></button><button
+                type="button" class="card metric review" data-status="Needs Review" aria-pressed="false"><span>Needs
+                    verification</span><strong id="review">0</strong><small>Possible issues to
+                    verify</small></button><button type="button" class="card metric blocked"
+                data-status="Blocked / skipped" aria-pressed="false"><span>Blocked / skipped</span><strong
+                    id="blocked">0</strong><small>Access or safe setup was missing</small></button></section>
+        <section class="card" aria-label="Execution reliability">
+            <h2>Execution reliability</h2>
+            <div class="area-summary"><button type="button" id="agent-bugs">Application bugs: 0</button><button
+                    type="button" id="agent-failures">Agent execution failures: 0</button><button type="button"
+                    id="agent-other">Other failed checks: 0</button><button type="button" id="raw-failures">All raw
+                    failed checks: 0</button></div>
+            <p id="agent-diagnostics-summary" class="hint">Target: at most 25 agent execution failures per comparable
+                run. Actual application bugs are never capped.</p>
+            <div id="agent-causes" class="hint"></div>
+        </section>
+        <section class="card progress-card">
+            <div class="progress-top"><strong id="phase">Ready to test</strong>
+                <div class="browser-actions"><button id="restore-saved" type="button" disabled>Load last saved
+                        report</button><button id="show-browser-current" disabled>View testing flow</button><button
+                        id="stop" disabled>Stop & save results</button></div>
+            </div>
+            <p id="message" aria-live="polite">Enter a URL, project folder, or both.</p>
+            <p id="completion" class="hint">Completed checks will appear here.</p>
+            <p class="completion-count"><strong id="completed-checks">0</strong> checks completed · result shown
+                separately</p><progress id="progress" max="100" value="0" aria-label="Testing progress"></progress>
+            <p id="error" role="alert" hidden></p>
+        </section>
+        <section id="browser-panel" class="card browser-panel" aria-live="polite">
+            <h2>Testing Chrome: <span id="browser-state">Not started</span></h2>
+            <p id="browser-info">Testing uses a separate session. Viewing Chrome is optional: click View testing flow.
+                Login controls remain available in this dashboard.</p>
+        </section>
+        <section class="coverage-strip" aria-label="Live coverage">
+            <div><span>Pages / modules found</span><strong id="pages-found">0</strong></div>
+            <div><span>Checked</span><strong id="pages-checked">0</strong></div>
+            <div><span>Waiting</span><strong id="pages-waiting">0</strong></div>
+            <div><span>API endpoints seen</span><strong id="apis-found">0</strong></div><button id="show-pages">View
+                page coverage →</button>
+        </section>
+        <section id="auth" class="card" hidden>
+            <h2 id="auth-title">Sign-in needed</h2>
+            <p id="auth-message">Complete the current sign-in step.</p>
+            <p id="auth-error" role="alert" hidden></p>
+            <div class="login-row" id="identity-row"><label id="identity-label" for="identity">Username /
+                    phone</label><input id="identity" aria-label="Username or phone" autocomplete="off"><button
+                    type="button" id="send-identity">Continue</button></div>
+            <div class="login-row" id="code-row" hidden><label id="code-label" for="secret">Code</label><input
+                    id="secret" type="password" aria-label="Sign-in value" autocomplete="off"><button type="button"
+                    id="send-secret" class="primary">Sign in</button></div>
+            <div class="login-row"><button id="show-browser">View testing flow</button><button id="continue">Continue
+                    after browser login</button><button id="skip-login">Skip this login</button></div><small>Phone
+                login: request OTP first, then enter the received code. Password login: enter username and password
+                before signing in. Values are cleared after submission and excluded from reports.</small>
+        </section>
+        <section class="live-overview">
+            <div class="card live-list">
+                <h2>Pages & modules</h2>
+                <p class="hint">Checked = available safe checks ran; business acceptance still needs evidence.</p>
+                <ul id="module-preview">
+                    <li>Waiting for application discovery.</li>
+                </ul>
+            </div>
+            <div class="card live-list">
+                <h2>API endpoints</h2>
+                <p class="hint">Real responses from opened pages, with failures shown.</p>
+                <ul id="endpoint-preview">
+                    <li>Waiting for API traffic.</li>
+                </ul>
+            </div>
+        </section>
+        <section class="results card">
+            <div class="tabs" role="tablist"><button class="selected" data-tab="checks" role="tab"
+                    aria-selected="true">Results</button><button data-tab="quality" role="tab"
+                    aria-selected="false">Fixed quality checks (28)</button><button data-tab="pages" role="tab"
+                    aria-selected="false">Pages & modules</button><button data-tab="api" role="tab"
+                    aria-selected="false">API calls</button><button data-tab="tasks" role="tab"
+                    aria-selected="false">Live checks</button><button data-tab="issues" role="tab"
+                    aria-selected="false">Issues</button><button data-tab="tools" role="tab"
+                    aria-selected="false">Tools</button><button data-tab="logs" role="tab"
+                    aria-selected="false">Activity</button><button data-tab="coverage" role="tab"
+                    aria-selected="false">Coverage</button></div>
+            <div id="tab-checks" class="tab-panel">
+                <div class="filters"><input id="search" aria-label="Search results"
+                        placeholder="Search a page, module, check or error…"><select id="area"
+                        aria-label="Filter result area">
+                        <option>All areas</option>
+                    </select><select id="filter" aria-label="Filter outcomes">
+                        <option value="All outcomes">All results</option>
+                        <option value="Passed">Passed</option>
+                        <option value="Failed">Failed</option>
+                        <option value="Needs Review">Check manually</option>
+                        <option value="Blocked">Not tested</option>
+                        <option value="Skipped">Skipped</option>
+                        <option value="Blocked / skipped">Blocked / skipped</option>
+                        <option value="Application bug">Application bugs</option>
+                        <option value="Agent execution failure">Agent execution failures</option>
+                        <option value="Other failed check">Other failed checks</option>
+                    </select></div>
+                <p id="result-hint" class="hint">Click any result card above to filter this list.</p>
+                <div id="area-summary" class="area-summary"></div>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Result</th>
+                                <th>Area</th>
+                                <th>Page / module</th>
+                                <th>What was checked</th>
+                                <th>Priority</th>
+                            </tr>
+                        </thead>
+                        <tbody id="checks">
+                            <tr>
+                                <td colspan="5" class="empty">Results will appear as testing progresses.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <section id="detail">
+                    <p class="muted">Select a result to see what was expected, what happened and how to investigate.</p>
+                </section>
+            </div>
+            <div id="tab-quality" class="tab-panel" hidden>
+                <h2>Fixed quality checks</h2>
+                <p class="hint">The 28 requirements in Quality Check Report.xlsx replace the earlier Excel checklist.
+                    Uploaded workflow documents add tests. Completed means an observation ran within its stated scope;
+                    the full requirement may still need review.</p>
+                <p id="quality-summary" aria-live="polite">Loading fixed checklist…</p>
+                <div class="filters"><input id="quality-search" aria-label="Search fixed quality checks"
+                        placeholder="Find a checkpoint, number or reason…"><select id="quality-filter"
+                        aria-label="Filter fixed quality checks">
+                        <option>All fixed checks</option>
+                        <option>Completed</option>
+                        <option>Waiting</option>
+                        <option>Blocked</option>
+                        <option>Not applicable</option>
+                        <option>Passed</option>
+                        <option>Failed</option>
+                        <option>Needs Review</option>
+                    </select></div>
+                <div class="table-scroll quality-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Original checkpoint</th>
+                                <th>Execution</th>
+                                <th>Result</th>
+                                <th>What was verified / remaining scope</th>
+                                <th>Evidence</th>
+                            </tr>
+                        </thead>
+                        <tbody id="quality-checks"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="tab-pages" class="tab-panel" hidden>
+                <div class="panel-heading">
+                    <div>
+                        <h2>Page and module coverage</h2>
+                        <p id="coverage-summary">Discovered links, menus, cards and tabs appear here.</p>
+                    </div><input id="page-search" aria-label="Search page coverage"
+                        placeholder="Find a page or module…">
+                </div>
+                <p class="hint">“Checked” means the available safe checks ran. It does not prove that every business
+                    workflow passed. Hidden/unlinked pages may need source routes or additional access.</p>
+                <div class="table-scroll coverage-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Page / module</th>
+                                <th>Opened through</th>
+                                <th>Status</th>
+                                <th>URL</th>
+                                <th>Checks</th>
+                                <th>Screen sizes</th>
+                                <th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pages">
+                            <tr>
+                                <td colspan="7" class="empty">No pages discovered yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="tab-api" class="tab-panel" hidden>
+                <h2>API requests made by opened pages</h2>
+                <p id="api-summary">Backend API calls appear here as they run.</p>
+                <p class="hint">Static JavaScript, CSS, images and asset JSON are excluded. A successful request does
+                    not prove its business data is correct.</p>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Method</th>
+                                <th>HTTP status</th>
+                                <th>Response time</th>
+                                <th>Endpoint</th>
+                                <th>Requested from</th>
+                                <th>Details / why not sent</th>
+                            </tr>
+                        </thead>
+                        <tbody id="api-calls">
+                            <tr>
+                                <td colspan="5" class="empty">No backend API calls observed yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="tab-tasks" class="tab-panel" hidden>
+                <h2>Data entry and workflow execution</h2>
+                <p id="regression-info"></p>
+                <section id="workflow-execution"></section>
+                <h2>Live check execution</h2>
+                <p id="task-summary">Actual checks appear here as they run.</p>
+                <p class="hint">Completed means this check ran. Its result can be Passed, Failed or Needs review.
+                    Blocked/Skipped checks did not complete and include a reason.</p>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Execution</th>
+                                <th>Result</th>
+                                <th>Actual check</th>
+                                <th>What happened</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tasks">
+                            <tr>
+                                <td colspan="4" class="empty">Start testing to see actual check execution.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <details class="requested-coverage">
+                    <summary id="document-coverage-summary">Document requirements — coverage and remaining work
+                    </summary>
+                    <p class="hint">These are requested requirements, not executed test cases. Related evidence does not
+                        prove a whole document section is fulfilled.</p>
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Requested section</th>
+                                    <th>Coverage evidence</th>
+                                    <th>Remaining work</th>
+                                </tr>
+                            </thead>
+                            <tbody id="document-requirements"></tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+            <div id="tab-issues" class="tab-panel" hidden>
+                <div class="panel-heading">
+                    <h2>Confirmed functional errors</h2>
+                    <p id="issue-counts">0 unique issues</p>
+                </div>
+                <p class="hint">Only confirmed functional failures are shown in the PDF and this table. Cosmetic
+                    observations and incomplete checks remain in the internal testing results.</p>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Sl. No.</th>
+                                <th>Error</th>
+                                <th>Route / Page</th>
+                                <th>Executed Test Case</th>
+                            </tr>
+                        </thead>
+                        <tbody id="issues">
+                            <tr>
+                                <td colspan="4" class="empty">No issues recorded yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="tab-tools" class="tab-panel" hidden>
+                <div class="panel-heading">
+                    <h2>Tool execution & coverage</h2><button id="approve-baseline">Approve captured screenshots as
+                        visual baseline</button>
+                </div>
+                <p class="hint">Approve only after reviewing the screenshots in the completed report. Approval is not a
+                    pass for business functionality. Missing tools/prerequisites remain visible.</p>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tool</th>
+                                <th>Status</th>
+                                <th>Details / limitations</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tool-runs">
+                            <tr>
+                                <td colspan="3" class="empty">Tool execution will appear here.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <pre id="tab-logs" class="tab-panel" hidden>No activity yet.</pre>
+            <div id="tab-coverage" class="tab-panel coverage" hidden>
+                <h2>What gets tested</h2>
+                <p><b>Pages and modules:</b> same-site links, navigation buttons, nested menus, cards and tabs are
+                    discovered. Each discovered module receives its page, field, API, accessibility and screen-size
+                    checks before the next module is opened. Menu navigation reuses the current session; there is no
+                    second reload pass for screen sizes.</p>
+                <p><b>Missing pages:</b> a detected 404 or custom page-not-found screen can be refreshed once per URL
+                    for the entire scan, then the requested page/module is retried. If it is still missing, the issue is
+                    reported and other queued pages continue. Original evidence is kept. Login/form submissions are
+                    never resubmitted.</p>
+                <p><b>Page features:</b> page loading, menu/tab navigation, dropdown options, visible tables, bounded
+                    read-only search/filter/sort/pagination interactions, declared browser validation, image loading and
+                    JavaScript errors. Ambiguous changes and unavailable controls do not count as functional passes.</p>
+                <p><b>API calls:</b> actual backend requests are recorded with response status and timing. JSON
+                    formatting and available inline API specifications are checked. Unknown business rules are not
+                    guessed.</p>
+                <p><b>Security and speed:</b> HTTPS, headers, session observations, grouped offline ZAP header
+                    observations, loading times, source patterns, dependencies and SQLite checks where available.</p>
+                <p><b>Additional tools:</b> Opengrep source rules, captured-JavaScript Retire/Gitleaks, current-page
+                    Lighthouse snapshot, and approved-baseline Pixelmatch run when available. Tools tab shows actual
+                    execution and missing prerequisites. No tool installation alone counts as execution.</p>
+                <h3>Safe limits</h3>
+                <p>The scan follows discovered navigation up to 250 unique pages/states and 45 minutes. Infinite
+                    calendars, duplicate states, external links and unsafe actions are excluded. Document-bound
+                    Excel/CSV/PDF downloads, Excel imports, validation and other controls require isolated test
+                    authorization and exact fixtures. Waiting or inaccessible items remain visible in page coverage.</p>
+                <p>Ordinary target-page POST data reads are classified using API names and request bodies. Known write
+                    operations and unknown requests are held back. This classification does not prove server-side
+                    behavior. Sign in inside the testing browser for protected modules; it has a separate session from
+                    other Chrome windows. Skipping login does not count those modules as passed.</p>
+                <p>Generated read-only API tests, bounded path discovery/exposure checks and a tiny read-load probe
+                    require current isolated-environment authorization. Native mobile, active exploitation,
+                    stress/capacity testing, Document-defined REST CRUD runs only against explicitly allowed isolated
+                    test collections with unique test markers. Ambiguous business workflows and cross-role fixture
+                    provisioning remain blocked. The optional AI summary may be unavailable; its suggestions need
+                    review.</p>
+                <h3>Privacy and setup</h3>
+                <p>Testing runs locally. Optional cloud AI sends anonymized signals only with per-run consent. ZAP
+                    receives sanitized same-origin response headers after browsing; it does not proxy application
+                    traffic or inspect bodies/cookies. Dependency names/versions can be queried against OSV. Screenshots
+                    mask inputs but can contain displayed personal/business data. Review exports before sharing. Run
+                    tools setup once for scanner components (local models are optional); missing components are listed
+                    as not tested.</p>
+            </div>
+        </section>
+        <footer><span id="saved">PDF report will be available after testing.</span>
+            <div id="reports"></div>
+            <div id="excel-downloads"></div>
+            <div id="ai-downloads"></div>
+        </footer>
+    </main>
+</body>
+
+</html>

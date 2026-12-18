@@ -1,0 +1,16 @@
+EXECUTION_EXCEL_UPDATE.md
+app/control_recovery.py
+app/engine.py
+app/excel_report.py
+app/execution_diagnostics.py
+app/fallback_pdf.py
+app/functional_actions.py
+app/functional_reads.py
+app/functional_report.py
+app/ui_workflows.py
+app/webserver.py
+requirements.lock.txt
+requirements.txt
+tests/test_execution_excel_update.py
+web/app.js
+web/index.html

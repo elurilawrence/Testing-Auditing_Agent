@@ -61,14 +61,13 @@ class UIWorkflows:
         self.marker='AP'+self.run.id[-6:]+str(int(time.time())%100000)
     async def button(self,scope,name,default):
         locator=scope.get_by_role('button',name=name,exact=True) if name else scope.get_by_role('button',name=re.compile(default,re.I))
-        visible=[]
-        for i in range(await locator.count()):
-            if await locator.nth(i).is_visible():visible.append(locator.nth(i))
-        if len(visible)!=1:raise ValueError('Expected exactly one visible '+(name or default)+' button; found '+str(len(visible)))
-        return visible[0]
+        from control_recovery import unique_visible,exact_pattern
+        candidates=[('Exact button',locator)]
+        if name:candidates.append(('Normalized button',scope.get_by_role('button',name=exact_pattern(name))))
+        return await unique_visible(candidates,name or default,cancel=self.run.cancel)
     async def open_form(self,item):
         button=await self.button(self.page,item.get('open_button'),r'^(add|new|create)(\s+.+)?$');await button.click(timeout=2500)
-        await self.page.wait_for_timeout(150)
+        await self.audit.crawler.ready(self.page)
     async def fill(self,values,item,case):
         fields=await self.page.evaluate(FORM_FIELDS)
         for key,value in values.items():
@@ -83,8 +82,9 @@ class UIWorkflows:
                 await loc.click(timeout=2000)
                 label=item.get('option_labels',{}).get(key,{}).get(str(value),str(value))
                 option=self.page.get_by_role('option',name=label,exact=True)
-                if await option.count()!=1:raise ValueError('Dropdown option label needs a source-grounded binding: '+key)
-                await option.click(timeout=2000)
+                from control_recovery import unique_visible,exact_pattern
+                option=await unique_visible([('Exact option',option),('Normalized option',self.page.get_by_role('option',name=exact_pattern(label)))],label,cancel=self.run.cancel)
+                await option.click(timeout=4000)
             elif f['tag']=='SELECT':await loc.select_option(str(value),timeout=2000)
             elif f['type'] in ('checkbox','radio'):await loc.set_checked(bool(value),timeout=2000)
             else:await loc.fill(str(value),timeout=2000);await loc.press('Tab',timeout=1500)
@@ -130,14 +130,14 @@ class UIWorkflows:
             except Exception:body=None
             info={'method':method,'path':path,'status':response.status}
             case.step('Submit '+method,path,expected='Application accepts the documented operation',actual='HTTP '+str(response.status),status='Passed' if response.ok else 'Failed' if response.status>=500 else 'Blocked',api=info)
-            if response.status>=500:case.check('Functional / UI CRUD','Workflow request returned a server error','Documented operation completes without a server error','HTTP '+str(response.status)+' from '+method+' '+path,'Failed',layer='API / Integration',issue_key='http|'+method+'|'+safe_url(self.api.url(path))+'|'+str(response.status),request_id=self.audit.records.get(response.request,{}).get('id',''))
+            if response.status>=500 or response.status==404:case.check('Functional / UI CRUD','Workflow request failed','Documented operation completes without a server error','HTTP '+str(response.status)+' from '+method+' '+path,'Failed',layer='API / Integration',issue_key='http|'+method+'|'+safe_url(self.api.url(path))+'|'+str(response.status),request_id=self.audit.records.get(response.request,{}).get('id',''))
             if not response.ok:raise ValueError('UI request returned HTTP '+str(response.status)+'; fixture acceptance needs verification.')
             await self.page.wait_for_timeout(180)
             return body
         finally:self.gate.disarm()
     async def proof(self,item,path,ident,values,expected_flag,case):
         code,value=await self.api.request('GET',path,crud=True)
-        if code>=500:
+        if code>=500 or code==404:
             case.step('Read back persisted record',path,expected='Owned record can be read',actual='HTTP '+str(code),status='Failed',api={'method':'GET','path':path,'status':code})
             case.check('Functional / UI CRUD','Record read returned a server error','Read completes without a server error','GET '+path+' returned HTTP '+str(code),'Failed',layer='API / Integration');return False
         record=DocumentFlow.at(value,item['record_field']) if item.get('record_field') and code==200 else value
@@ -195,7 +195,10 @@ class UIWorkflows:
             url=self.api.url(page_path)
             if not navigation_allowed(url,self.audit.root):raise ValueError('UI page is outside safe navigation scope.')
             self.run.current_module=item.get('name','UI CRUD');self.run.current_steps=[]
-            await self.page.goto(url,wait_until='domcontentloaded',timeout=15000)
+            from single_pass import route_key
+            if route_key(self.page.url)!=route_key(url):
+                if getattr(self.audit,'single_pass',None):raise ValueError('Scheduled page changed; no second full browser pass is performed.')
+                await self.page.goto(url,wait_until='domcontentloaded',timeout=15000)
             case.step('Open module',safe_url(url),expected='Module opens',actual='Module opened')
             await self.open_form(item)
             create=item.get('create')

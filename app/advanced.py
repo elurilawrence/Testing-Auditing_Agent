@@ -142,13 +142,8 @@ def record_existing_tools(run):
     for name,predicate in mappings.items():
         rows=[c for c in run.checks if predicate(c)]
         if not rows:state(run,name,'Not applicable','No applicable input or scan execution was recorded for this tool.');continue
-<<<<<<< HEAD
         complete=any(c['status']!='Blocked' for c in rows);incomplete=any(c['status']=='Blocked' or c['title']=='Offline header scan partial' for c in rows)
         state(run,name,'Partial' if incomplete and complete else 'Completed' if complete else 'Blocked',f'{len(rows)} observations; inspect the individual checks for scanner limits, missing access and actual findings.'+(' ZAP scope: sanitized headers only; no bodies, cookies or credential replay.' if name=='ZAP' else ''))
-=======
-        complete=any(c['status']!='Blocked' for c in rows);incomplete=any(c['status']=='Blocked' for c in rows)
-        state(run,name,'Partial' if incomplete and complete else 'Completed' if complete else 'Blocked',f'{len(rows)} observations; inspect the individual checks for scanner limits, missing access and actual findings.')
->>>>>>> origin/main
 
 def defectdojo(result):
     findings=[]

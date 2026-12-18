@@ -125,7 +125,6 @@ def group_passive_alerts(alerts):
     return list(groups.values())
 
 class Zap:
-<<<<<<< HEAD
     """Offline header-only ZAP; never a proxy for browser/login/CRUD traffic."""
     def __init__(self,run):self.run=run;self.proc=None;self.port=None;self.key=os.urandom(24).hex();self.root=None;self.deadline=None;self.ready=False;self.imported=0;self.partial=False
     def call(self,component,kind,name,**args):
@@ -203,47 +202,6 @@ class Zap:
                 parts=urllib.parse.urlsplit(self.run.config['url'])
                 base=urllib.parse.urlunsplit((parts.scheme,parts.netloc,'/','',''))
                 batch=self.call('core','view','alerts',baseurl=base,start=offset,count=500).get('alerts',[])
-=======
-    """A private, loopback-only ZAP process. No spider and no active scanner."""
-    def __init__(self,run):self.run=run;self.proc=None;self.port=None;self.key=os.urandom(24).hex();self.root=None
-    def call(self,component,kind,name,**args):
-        url=f'http://127.0.0.1:{self.port}/JSON/{component}/{kind}/{name}/?'+urllib.parse.urlencode(args)
-        return json_request(url,headers={'X-ZAP-API-Key':self.key},timeout=5)
-    def start(self):
-        jars=list((ROOT/'tools'/'zap').glob('**/zap-*.jar'))
-        java=ROOT/'tools'/'java'/'bin'/'java.exe'
-        if not jars or not java.exists():
-            self.run.add('Security / ZAP','Runtime','Passive scanner availability','Bundled ZAP and Java are available','ZAP component unavailable; built-in passive checks still run.','Blocked');return None
-        with socket.socket() as s:s.bind(('127.0.0.1',0));self.port=s.getsockname()[1]
-        self.run.progress('Security','Starting private passive ZAP scanner; active scanning disabled',24)
-        zdir=self.run.path/'private-zap';zdir.mkdir(exist_ok=True)
-        log=(self.run.path/'zap-process.log').open('wb')
-        self.proc=subprocess.Popen([str(java),'-Xmx384m','-jar',str(jars[0]),'-daemon','-silent','-notel','-host','127.0.0.1','-port',str(self.port),'-dir',str(zdir),'-config','api.key='+self.key,'-config','api.addrs.addr.name=127.0.0.1','-config','api.addrs.addr.regex=false','-config','autoupdate.checkOnStart=false'],stdout=log,stderr=log,creationflags=NO_WINDOW)
-        for _ in range(100):
-            if self.run.cancel.is_set():return None
-            try:
-                v=self.call('core','view','version');self.run.tool_versions['ZAP']=v.get('version')
-                ctx=self.call('context','action','newContext',contextName='AuditPilot')['contextId']
-                from policy import origin
-                p=urllib.parse.urlsplit(self.run.config['url'])
-                regex=re.escape(p.scheme+'://'+p.netloc)+r'/.*'
-                self.call('context','action','includeInContext',contextName='AuditPilot',regex=regex)
-                self.call('context','action','setContextInScope',contextName='AuditPilot',booleanInScope='true')
-                self.call('pscan','action','setScanOnlyInScope',onlyInScope='true')
-                return f'http://127.0.0.1:{self.port}'
-            except Exception:time.sleep(.4)
-        self.run.add('Security / ZAP','Runtime','Passive scanner startup','Scanner starts within its time budget','ZAP startup timed out; built-in passive checks continue.','Blocked');self.stop();return None
-    def collect(self):
-        if not self.proc or not self.port:return
-        try:
-            for _ in range(30):
-                if self.run.cancel.is_set():break
-                if int(self.call('pscan','view','recordsToScan').get('recordsToScan',0))==0:break
-                time.sleep(.3)
-            alerts=[]
-            for offset in range(0,3000,500):
-                batch=self.call('core','view','alerts',baseurl=self.run.config['url'],start=offset,count=500).get('alerts',[])
->>>>>>> origin/main
                 alerts.extend(batch)
                 if len(batch)<500:break
             groups=group_passive_alerts(alerts);atomic_json(self.run.path/'security-details.json',groups)
@@ -255,7 +213,6 @@ class Zap:
                 info=a['risk']=='Informational'
                 actual=(f"Seen on {a['affected_count']} responses. " if a['affected_count']>1 else 'Seen in an observed response. ')
                 if info:actual+='Scanner information only; this is not a confirmed security problem.'
-<<<<<<< HEAD
                 else:actual+='Sanitized headers-only import; body, cookie and credential checks were not covered. Exploitability is unverified.'
                 self.run.add('Security / ZAP',a['scope'],a['title'],'Applicable security settings are present',actual,'Skipped' if info else 'Needs Review',severity=a['risk'],confidence=a['confidence'],evidence=['security-details.json',f"Scanner rule {a['plugin']}; {a['affected_count']} affected locations"]+a['urls'][:4],remediation=a['solution'],classification='CWE-'+a['cwe'])
                 reported+=1
@@ -271,19 +228,6 @@ class Zap:
                 self.proc.kill()
                 try:self.proc.wait(timeout=1)
                 except subprocess.TimeoutExpired:pass
-=======
-                else:actual+='Review the server setting. The scanner has not proved that this can be exploited.'
-                self.run.add('Security / ZAP',a['scope'],a['title'],'Applicable security settings are present',actual,'Skipped' if info else 'Needs Review',severity=a['risk'],confidence=a['confidence'],evidence=['security-details.json',f"Scanner rule {a['plugin']}; {a['affected_count']} affected locations"]+a['urls'][:4],remediation=a['solution'],classification='CWE-'+a['cwe'])
-                reported+=1
-            self.run.add('Security / ZAP','Target','Passive scan completed','Observed traffic is inspected',f'{len(alerts)} scanner observations grouped into {reported} review/information items. Repeated asset-header warnings are grouped. No attack payloads were sent.','Passed')
-        except Exception as e:self.run.add('Security / ZAP','Runtime','Collect passive findings','Scanner findings can be collected',type(e).__name__+'; passive findings may be incomplete.','Blocked')
-    def stop(self):
-        if self.proc:
-            try:self.call('core','action','shutdown')
-            except Exception:pass
-            try:self.proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:self.proc.kill()
->>>>>>> origin/main
         shutil.rmtree(self.run.path/'private-zap',ignore_errors=True)
         # Startup logs can contain target URLs. Keep the redacted execution log instead.
         try:(self.run.path/'zap-process.log').unlink(missing_ok=True)
@@ -294,11 +238,7 @@ def blocked_capabilities(run):
         ('Security','Active SQLi/XSS/upload verification','Active probes and uploaded files can modify application state. This build performs passive/source analysis and does not execute exploit payloads.'),
         ('Authorization','Cross-role and cross-user access testing','A second authenticated role and known-owned test fixtures are not provisioned automatically. One account cannot establish all role boundaries.'),
         ('Performance','Stress testing and capacity certification','Only a tiny authorized read-load probe can run; stress testing, production load and capacity certification are excluded.'),
-<<<<<<< HEAD
         ('Database','Mutating CRUD validation','Direct database mutation is not supported. Document REST CRUD results are tracked separately for explicitly declared disposable test collections.'),
-=======
-        ('Database','Mutating CRUD validation','No disposable database fixture environment is provisioned; database writes and deletion are disabled.'),
->>>>>>> origin/main
         ('Functional','Complete business-rule and transactional workflow verification','Only explicit source/contract constraints and observable invariants can be grounded. Payment, booking, create/update/delete workflows require an isolated fixture environment.'),
         ('Compatibility','Native Android/iOS and full cross-browser coverage','This release includes desktop Chromium with viewport emulation. Native app/device adapters and Firefox/WebKit runners are not included.')]:
         run.add(area,'Coverage',title,'Required evidence and safe infrastructure are available',reason,'Blocked')

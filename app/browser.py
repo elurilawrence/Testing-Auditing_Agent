@@ -4,8 +4,10 @@ from collections import deque
 from pathlib import Path
 from model import atomic_json, redact, safe_url
 from policy import origin, navigation_allowed, request_policy, validate_url
-from navigation import Explorer,canonical
+from navigation import Explorer,canonical,wait_ready
 from authentication import AuthController,inspect_form
+from dev_tunnels import is_dev_tunnel,navigation_headers,entry_status_message,external_redirect,entry_warning
+from browser_lifecycle import target_closed, page_lost, BrowserInterrupted
 
 ROOT=Path(__file__).resolve().parent.parent
 DOM_ANALYSIS=r'''() => {
@@ -27,21 +29,18 @@ DOM_ANALYSIS=r'''() => {
 }'''
 
 class BrowserAudit:
-<<<<<<< HEAD
     def __init__(self,run,commands,zap_proxy=None,passive_capture=None):
         self.run=run;self.commands=commands;self.proxy=None;self.passive_capture=passive_capture;self.auth=False;self.browser=None
         self.blocked=set();self.blocked_requests_count=0;self.observed=set();self.responses=[];self.schemas=[];self.pending=set();self.root=run.config.get('url','')
         self.errors=set();self.auth_urls=set();self.records={};self.request_context={};self.viewports=[(360,800),(390,844),(430,932),(768,1024),(1024,768),(1280,800),(1440,900),(1920,1080)]
-=======
-    def __init__(self,run,commands,zap_proxy=None):
-        self.run=run;self.commands=commands;self.proxy=zap_proxy;self.auth=False;self.browser=None
-        self.blocked=set();self.blocked_requests_count=0;self.observed=set();self.responses=[];self.schemas=[];self.pending=set();self.root=run.config.get('url','')
-        self.errors=set();self.auth_urls=set();self.records={};self.viewports=[(360,800),(390,844),(430,932),(768,1024),(1024,768),(1280,800),(1440,900),(1920,1080)]
->>>>>>> origin/main
+        self.full_audit=bool(run.config.get('full_audit',False));self.single_pass=None
+        if not self.full_audit:self.viewports=[]
         self.capture_done=set();self.context=None;self.quality_pages=set()
         self.crawler=None;self.page=None;self.request_sequence=0;self.documents={};self.page_read_operations=set()
         self.auth_requests=set();self.trusted_api_origins=set()
         self.inflight={};self.document_sequence=0;self.auth_controller=None
+        self.tunnel_entry_opening=False;self.tunnel_entry_requests=set();self.tunnel_redirect=False
+        self.creating_main=False;self.crashed_pages=set();self.replacement_attempts=0;self.context_ended=False;self.interrupted=False;self.closing=False
         from browser_addons import BrowserTools
         self.addons=BrowserTools(self)
         from live_view import LiveView
@@ -49,20 +48,21 @@ class BrowserAudit:
     def api_busy(self,page):return sum(p==page for p in self.inflight.values())
     def is_api(self,url,kind):
         p=urllib.parse.urlsplit(url);path=p.path.lower()
-        return kind in ('fetch','xhr') and not re.search(r'\.(?:js|css|map|png|jpe?g|gif|webp|svg|woff2?|mp4|webm)$',path) and not re.search(r'/(?:assets|static|cesium)/',path)
+        return kind in ('fetch','xhr') and p.hostname not in ('fonts.googleapis.com','fonts.gstatic.com') and not re.search(r'\.(?:js|css|map|png|jpe?g|gif|webp|svg|woff2?|ttf|otf|ico|avif|mp4|webm)$',path) and not re.search(r'/(?:assets|static|cesium)/',path)
     def api_stats(self):
         rows=self.run.api_results
         return {'api_calls':len(rows),'api_endpoints':len({(r['method'],r['url']) for r in rows}),
             'api_errors':sum(int(r.get('status') or 0)>=400 for r in rows),'requests_blocked':len(self.blocked),'post_read_endpoints':len(self.page_read_operations)}
     async def handle_popup(self,page):
-        if page==self.page or self.auth:return
+        if page==self.page or page==self.live.page or self.creating_main or self.auth or self.closing:return
         try:
             await page.wait_for_load_state('domcontentloaded',timeout=5000)
             if self.crawler:self.crawler.add_url(page.url,'Page opened in a new tab','Link',self.page.url)
         except Exception:pass
         finally:
-            try:await page.close()
-            except Exception:pass
+            if page!=self.page and page!=self.live.page and not self.auth:
+                try:await page.close()
+                except Exception:pass
     async def route(self,route):
         q=route.request
         try:page_url=q.frame.url
@@ -70,22 +70,16 @@ class BrowserAudit:
         # No cookies, authorization headers or body values are written to results.
         headers=q.headers
         self.addons.observe_headers(q,headers)
-<<<<<<< HEAD
         try:body=q.post_data if q.method in ('POST','PUT','PATCH','DELETE') else None
         except (UnicodeError,ValueError):body='[unsupported binary body]'
         assisted=bool(self.auth_controller and self.auth_controller.matches_submit(q))
         allowed,reason=request_policy(q.method,q.url,q.resource_type,self.root,self.auth,q.url in self.auth_urls or assisted,page_url=page_url,content_type=headers.get('content-type',''),post_data=body,trusted_api_origins=self.trusted_api_origins)
         gate=getattr(self,'write_gate',None)
         if not allowed and gate and gate.allows(q):allowed=True;reason='one-shot owned UI CRUD operation'
+        transfer=getattr(self,'transfer_gate',None)
+        if not allowed and transfer and transfer.allows(q):allowed=True;reason='one-shot declared functional transfer'
         if allowed:
             self.request_context[q]={'page':safe_url(q.url if q.resource_type=='document' else page_url),'module':self.run.current_module}
-=======
-        try:body=q.post_data if q.method=='POST' else None
-        except (UnicodeError,ValueError):body='[unsupported binary body]'
-        assisted=bool(self.auth_controller and self.auth_controller.matches_submit(q))
-        allowed,reason=request_policy(q.method,q.url,q.resource_type,self.root,self.auth,q.url in self.auth_urls or assisted,page_url=page_url,content_type=headers.get('content-type',''),post_data=body,trusted_api_origins=self.trusted_api_origins)
-        if allowed:
->>>>>>> origin/main
             if self.auth_controller:self.auth_controller.observe_request(q,reason)
             if q.method=='POST' and reason=='user-assisted authentication endpoint':self.auth_requests.add(q)
             if self.is_api(q.url,q.resource_type) or q.resource_type in ('script','stylesheet','document'):
@@ -96,7 +90,11 @@ class BrowserAudit:
                 if key not in self.page_read_operations:
                     self.page_read_operations.add(key)
                     self.run.add('API / Coverage',safe_url(q.url),'Dashboard data request allowed','Ordinary page data reads can run without enabling unknown writes',reason+'. Only the page-generated request is forwarded; no additional test POST is generated.','Skipped',confidence='Inferred read intent; not a safety proof')
-            try:await route.continue_()
+            try:
+                # No global headers: do not alter unrelated origins or bypass any write gate.
+                extra=navigation_headers(self.root,q.url,q.method,q.resource_type,headers)
+                if extra is not None:await route.continue_(headers=extra)
+                else:await route.continue_()
             except Exception:self.inflight.pop(q,None)
         else:
             self.blocked_requests_count+=1
@@ -116,6 +114,9 @@ class BrowserAudit:
             q=res.request
             if q in self.auth_requests and 200<=res.status<400:self.trusted_api_origins.add(origin(q.url))
             if q.resource_type=='document' and q.frame.parent_frame is None:
+                if self.tunnel_entry_opening and is_dev_tunnel(self.root) and origin(q.url)==origin(self.root):
+                    self.tunnel_entry_requests.add(q)
+                    if 300<=res.status<400 and external_redirect(self.root,q.url,res.headers.get('location','')):self.tunnel_redirect=True
                 self.document_sequence+=1
                 self.documents[q.frame.page]={'url':q.url,'status':res.status,'method':q.method,'sequence':self.document_sequence}
         except Exception:pass
@@ -125,62 +126,56 @@ class BrowserAudit:
         try:
             timing=q.timing;ms=max(0,timing.get('responseEnd',0))
             self.request_sequence+=1
-<<<<<<< HEAD
             item={'id':f'REQ-{self.request_sequence}','url':safe_url(q.url),'method':q.method,'status':res.status,'type':q.resource_type,'duration_ms':round(ms,2),'page':self.request_context.get(q,{}).get('page') or (safe_url(q.frame.url) if q.frame else '')}
-=======
-            item={'id':f'REQ-{self.request_sequence}','url':safe_url(q.url),'method':q.method,'status':res.status,'type':q.resource_type,'duration_ms':round(ms,2),'page':safe_url(q.frame.url) if q.frame else ''}
->>>>>>> origin/main
             self.records[q]=item
+            if res.status>=500:key=(q.method,q.url,res.status,item['page'])
             if len(self.run.requests)<5000:self.run.requests.append(item)
             api=self.is_api(q.url,q.resource_type);item['is_api']=api
             if api:
                 self.run.api_results.append(item)
                 self.run.event('api',request=item)
             p=urllib.parse.urlsplit(q.url)
+            # Entry gateway failures have ambiguous ownership until application access is established.
+            if q in self.tunnel_entry_requests and entry_status_message(res.status):return
+            # A verified HTTP server error must survive an unreadable body or optional scanner failure.
+            if res.status>=500 and key not in self.observed:
+                self.observed.add(key)
+                if self.full_audit or api or q.resource_type=='document':
+                    self.run.add('API' if api else 'Runtime',safe_url(q.url),'Server error response','Observed normal requests do not return server errors',f'{q.method} returned HTTP {res.status}. Response content omitted.','Failed',severity='High' if q.resource_type=='document' else 'Medium',module_name=self.request_context.get(q,{}).get('module',self.run.current_module),page_url=item['page'],request_id=item['id'],issue_key='http|'+q.method+'|'+safe_url(q.url)+'|'+str(res.status),evidence=[item['id']],steps_to_reproduce=f"Open {item['page']}; inspect the {q.method} request to {safe_url(q.url)}.")
             # API bodies are used transiently for schema checks and never stored as evidence.
-            headers=await res.all_headers();ct=headers.get('content-type','')
-<<<<<<< HEAD
+            try:headers=await asyncio.wait_for(res.all_headers(),timeout=3)
+            except Exception:headers=res.headers
+            ct=headers.get('content-type','')
             if self.passive_capture:self.passive_capture.observe(q.url,q.method,res.status,headers,q.resource_type)
-=======
->>>>>>> origin/main
             suite=getattr(self.run,'quality',None)
-            if suite and origin(q.url)==origin(self.root):suite.response(q.url,res.status,headers,is_api=api,is_image=q.resource_type=='image',is_document=q.resource_type=='document' and q.frame.parent_frame is None)
+            if self.full_audit and suite and origin(q.url)==origin(self.root):suite.response(q.url,res.status,headers,is_api=api,is_image=q.resource_type=='image',is_document=q.resource_type=='document' and q.frame.parent_frame is None)
             if self.auth_controller:await self.auth_controller.observe_response(res,ct)
-            await self.addons.script(res,ct)
+            if self.full_audit:await self.addons.script(res,ct)
             if 'text/event-stream' in ct:self.inflight.pop(q,None)
-            if ('json' in ct and origin(q.url)==origin(self.root) and q.method!='HEAD' and res.status not in (204,205,304)):
-                body=await res.body()
-                if len(body)<2*1024*1024:
+            if ('json' in ct and api and q.method!='HEAD' and res.status not in (204,205,304) and (origin(q.url)==origin(self.root) or origin(q.url) in self.trusted_api_origins)):
+                try:body=await asyncio.wait_for(res.body(),timeout=5)
+                except Exception:body=None
+                if body is not None and len(body)<2*1024*1024:
                     try:
                         data=json.loads(body)
-                        if suite and api:suite.response(q.url,res.status,headers,data=data)
+                        if self.full_audit and suite and api:suite.response(q.url,res.status,headers,data=data)
                         if isinstance(data,dict) and ('openapi' in data or 'swagger' in data):self.schemas.append((q.url,data))
                         if len(self.responses)<200:self.responses.append((q.method,q.url,res.status,ct,data))
                     except (ValueError,UnicodeError):
                         if api and res.status<400 and key not in self.observed:
                             self.observed.add(key)
                             self.run.add('API',safe_url(q.url),'API returned invalid JSON','A response labeled JSON can be read as JSON',f'{q.method} returned HTTP {res.status}, but its JSON body could not be parsed. Body values were not saved.','Failed',severity='Medium',page_url=item['page'],evidence=[item['id']],steps_to_reproduce=f"Open {item['page']}; inspect the {q.method} request to {safe_url(q.url)}.")
-<<<<<<< HEAD
-            if key in self.observed and res.status<500:return
-=======
             if key in self.observed:return
->>>>>>> origin/main
             if api and res.status<400:
                 self.observed.add(key)
                 self.run.add('API',safe_url(q.url),'API request completed','The normal page request receives a successful response',f'{q.method} returned HTTP {res.status}. This checks request success; business data rules need an API specification or expected values.','Passed')
-            if res.status>=500:
+            if res.status>=400:
                 self.observed.add(key)
-<<<<<<< HEAD
-                self.run.add('API' if api else 'Runtime',safe_url(q.url),'Server error response','Observed normal requests do not return server errors',f'{q.method} returned HTTP {res.status}. Response content omitted.','Failed',severity='High' if q.resource_type=='document' else 'Medium',module_name=self.request_context.get(q,{}).get('module',self.run.current_module),page_url=item['page'],request_id=item['id'],issue_key='http|'+q.method+'|'+safe_url(q.url)+'|'+str(res.status),evidence=[item['id']],steps_to_reproduce=f"Open {item['page']}; inspect the {q.method} request to {safe_url(q.url)}.")
-=======
-                self.run.add('API' if api else 'Runtime',safe_url(q.url),'Server error response','Observed normal requests do not return server errors',f'{q.method} returned HTTP {res.status}. Response content omitted.','Failed',severity='High' if q.resource_type=='document' else 'Medium',page_url=item['page'],evidence=[item['id']],steps_to_reproduce=f"Open {item['page']}; inspect the {q.method} request to {safe_url(q.url)}.")
->>>>>>> origin/main
-            elif res.status>=400:
-                self.observed.add(key)
+                if not self.full_audit and not api and q.resource_type!='document':return
                 status='Needs Review' if q.resource_type in ('fetch','xhr') or res.status in (401,403,429) else 'Failed'
                 hint=' Login/session may be missing or expired. Complete login inside the AuditPilot testing browser; other Chrome windows use a separate session.' if res.status==401 else ' The current account may lack permission, or the server rejected the request.' if res.status==403 else ' Authentication/validation errors may be expected; application intent requires review.'
                 self.run.add('API' if api else 'Assets',safe_url(q.url),'HTTP error observation','Response status matches the intended operation',f'{q.method} returned HTTP {res.status}.'+hint,'Needs Review' if self.auth else status,severity='Low')
-            if q.resource_type=='document' and origin(q.url)==origin(self.root):
+            if self.full_audit and q.resource_type=='document' and origin(q.url)==origin(self.root):
                 headers=await res.all_headers()
                 for header,fix in [('content-security-policy','Define a policy appropriate to the application.'),('x-content-type-options','Set X-Content-Type-Options: nosniff.'),('referrer-policy','Set an appropriate Referrer-Policy.')]:
                     hkey=('header',origin(q.url),header)
@@ -195,6 +190,11 @@ class BrowserAudit:
         self.inflight.pop(q,None)
         if (q.method,q.url) in self.blocked:return
         error=q.failure or 'Network failure';key=('network',q.url,error)
+        if not self.full_audit and (not self.is_api(q.url,q.resource_type) and q.resource_type!='document' or 'ABORTED' in str(error).upper()):
+            counts=self.run.discovery.setdefault('nonfunctional_network_events',{})
+            kind='Cancelled request' if 'ABORTED' in str(error).upper() else 'Resource load failure'
+            counts[kind]=counts.get(kind,0)+1
+            return
         if key in self.observed:return
         self.observed.add(key)
         self.run.add('Network',safe_url(q.url),'Request did not complete','Observed request completes',str(error),'Skipped' if 'ABORTED' in str(error) else 'Needs Review',severity='Low')
@@ -207,26 +207,19 @@ class BrowserAudit:
     def page_error(self,error):
         text=str(error);url=safe_url(self.page.url if self.page else self.root);key=(url,text[:300])
         if key not in self.errors:
-<<<<<<< HEAD
-            self.errors.add(key);self.run.add('Runtime',url,'Unhandled JavaScript exception','No unhandled browser exception',text,'Failed',severity='Medium',page_url=url,evidence=['runtime-events.json'],issue_key='js|'+url+'|'+text[:300])
-=======
-            self.errors.add(key);self.run.add('Runtime',url,'Unhandled JavaScript exception','No unhandled browser exception',text,'Failed',severity='Medium',page_url=url)
->>>>>>> origin/main
+            self.errors.add(key);self.run.add('Runtime',url,'Unhandled JavaScript exception','No unhandled browser exception',text,'Failed' if self.full_audit else 'Needs Review',severity='Medium',page_url=url,evidence=['runtime-events.json'],issue_key='js|'+url+'|'+text[:300],confidence='Confirmed' if self.full_audit else 'Observed exception; functional impact not yet established')
     def console_message(self,message):
         suite=getattr(self.run,'quality',None)
         try:url=message.page.url if message.page else self.page.url
         except Exception:url=self.root
         sensitive=bool(re.search(r'otp|password|bearer|secret|token|aadha+a?r',message.text,re.I))
-        if suite:suite.console(url,message.type,sensitive)
-<<<<<<< HEAD
+        if self.full_audit and suite:suite.console(url,message.type,sensitive)
         if message.type in ('error','warning'):
             related=[r['id'] for r in self.run.api_results if r.get('page')==safe_url(url) and int(r.get('status') or 0)>=400][-5:]
             events=self.run.discovery.setdefault('runtime_events',[])
             events.append({'page':safe_url(url),'module':self.run.current_module,'type':message.type,'message':'Message withheld for privacy' if sensitive or suite else message.text[:500],'related_requests':related,'action':self.run.current_steps[-1] if self.run.current_steps else None})
             atomic_json(self.run.path/'runtime-events.json',events)
-=======
->>>>>>> origin/main
-        if message.type=='error' and 'Failed to load resource' not in message.text:
+        if self.full_audit and message.type=='error' and 'Failed to load resource' not in message.text:
             # A console log is not an uncaught exception. Keep it as review unless a separate observable failure proves the defect.
             text='Message withheld for privacy.' if sensitive or suite else message.text[:500]
             key=(safe_url(url),'console',text)
@@ -243,7 +236,9 @@ class BrowserAudit:
         try:
             state=await inspect_form(page)
             return state['needed'] and not state['missing'] and self.documents.get(page,{}).get('status') not in (404,410)
-        except Exception:return False
+        except Exception as error:
+            if target_closed(error) or self.lost(page):raise
+            return False
     async def authentication(self,page):
         if not await self.is_login(page):return True
         controller=AuthController(self,page);self.auth_controller=controller
@@ -262,10 +257,7 @@ class BrowserAudit:
             return 'evidence/'+path.name
         except Exception:return ''
     async def analyze(self,page,slug):
-<<<<<<< HEAD
         self.run.current_viewport=dict(page.viewport_size or {})
-=======
->>>>>>> origin/main
         info=await page.evaluate(DOM_ANALYSIS)
         suite=getattr(self.run,'quality',None);quality_data=None
         if suite:
@@ -279,15 +271,11 @@ class BrowserAudit:
         if shot and not self.run.config.get('skip_external_workers'):
             from visual import compare
             size=page.viewport_size or {}
-<<<<<<< HEAD
             self.run.current_viewport=dict(size)
-=======
->>>>>>> origin/main
             await asyncio.to_thread(compare,self.run,self.run.path/shot,page.url,slug,size.get('width',0),size.get('height',0))
         ev=[shot] if shot else []
         width=info['width'];module=f'{safe_url(page.url)} @ {width}px'
         if not info['viewport']:self.run.add('Responsive',module,'Viewport declaration','Mobile viewport is declared','No meta viewport declaration observed.','Needs Review',severity='Low',evidence=ev)
-<<<<<<< HEAD
         bad=info['pageWidth']>width+3;confirmed_overflow=False
         if bad and info['overflow']:
             samples=[info]
@@ -295,10 +283,6 @@ class BrowserAudit:
                 await page.wait_for_timeout(180);samples.append(await page.evaluate(DOM_ANALYSIS))
             confirmed_overflow=all(x['width']==width and x['pageWidth']>width+3 and x['overflow']==info['overflow'] for x in samples)
         self.run.add('Responsive',module,'Horizontal layout overflow','Document fits the viewport without unintended horizontal scrolling',f"Viewport {width}px; content {info['pageWidth']}px. Candidates: {', '.join(info['overflow']) or 'none'}.",'Failed' if confirmed_overflow else 'Needs Review' if bad else 'Passed',severity='Medium' if bad else 'Informational',confidence='Confirmed across three settled samples' if confirmed_overflow else 'Probable' if bad else 'Confirmed',evidence=ev,issue_key='overflow|'+safe_url(page.url)+'|'+','.join(sorted(info['overflow'])),page_url=safe_url(page.url),steps_to_reproduce=f'Open {safe_url(page.url)} at {width}px viewport width. Inspect document-level horizontal scrolling and the recorded overflowing elements.')
-=======
-        bad=info['pageWidth']>width+3
-        self.run.add('Responsive',module,'Horizontal layout overflow','Document fits the viewport without unintended horizontal scrolling',f"Viewport {width}px; content {info['pageWidth']}px. Candidates: {', '.join(info['overflow']) or 'none'}.",'Needs Review' if bad else 'Passed',severity='Medium' if bad else 'Informational',confidence='Probable' if bad else 'Confirmed',evidence=ev,remediation='Review wide elements, minimum widths, tables and intentional scroll containers.')
->>>>>>> origin/main
         if info['overlap']:self.run.add('UI',module,'Overlapping interactive controls','Interactive controls are reachable without unintended overlap',json.dumps(info['overlap'])+'; intentional overlays may be valid.','Needs Review',severity='Medium',confidence='Probable',evidence=ev)
         for image in info['images']:self.run.add('Assets',module,'Broken rendered image','Visible images load',f"Image {image['name']} failed to decode/load: {safe_url(image['src'])}",'Failed',severity='Low',evidence=ev)
         if info['bodyTextLength']<5 and info['bodyChildren']<3:
@@ -353,7 +337,7 @@ class BrowserAudit:
             self.run.add('Accessibility','Runtime','axe-core scan','Bundled axe-core is available','axe-core component absent; label/layout checks still run.','Blocked');return
         try:
             await page.add_script_tag(path=str(script))
-            result=await page.evaluate("async () => {const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return {passes:r.passes.length,incomplete:r.incomplete.length,violations:r.violations.map(v=>({id:v.id,impact:v.impact,help:v.help,helpUrl:v.helpUrl,nodes:v.nodes.map(n=>n.target).slice(0,8)}))}}")
+            result=await asyncio.wait_for(page.evaluate("async () => {const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return {passes:r.passes.length,incomplete:r.incomplete.length,violations:r.violations.map(v=>({id:v.id,impact:v.impact,help:v.help,helpUrl:v.helpUrl,nodes:v.nodes.map(n=>n.target).slice(0,8)}))}}"),timeout=20)
             for v in result['violations'][:30]:self.run.add('Accessibility',safe_url(page.url),v['help'],'Applicable automated accessibility rules pass',f"axe {v['id']}; affected selectors {json.dumps(v['nodes'])}",'Failed',severity='Medium' if v['impact'] in ('critical','serious') else 'Low',page_url=safe_url(page.url),evidence=[v['helpUrl']],steps_to_reproduce='Open '+safe_url(page.url)+'; run the accessibility rule '+v['id']+' and inspect the affected selectors.',remediation='Follow the linked rule guidance and verify with keyboard/screen-reader testing.')
             self.run.add('Accessibility',safe_url(page.url),'Automated accessibility scan','Applicable automated rules are evaluated',f"{result['passes']} rules passed; {len(result['violations'])} violations; {result['incomplete']} incomplete rule assessments. This is not a full accessibility certification.",'Passed' if not result['incomplete'] else 'Needs Review')
         except Exception as e:self.run.add('Accessibility',safe_url(page.url),'Automated accessibility scan','axe-core completes',type(e).__name__+'; scan could not finish.','Blocked')
@@ -363,26 +347,43 @@ class BrowserAudit:
         try:import jsonschema
         except ImportError:return
         validated=set()
-        for spec_url,schema in self.schemas:
-            for method,url,status,ct,data in self.responses:
-                path=urllib.parse.urlsplit(url).path
-                for template,ops in schema.get('paths',{}).items():
-                    regex='^'+re.sub(r'\{[^}]+\}',r'[^/]+',template)+'$'
-                    if not re.search(regex,path) and not re.search(regex,path[path.find(template.split('{')[0]):]):continue
-                    op=ops.get(method.lower())
-                    if not op:continue
-                    response=op.get('responses',{}).get(str(status)) or op.get('responses',{}).get(str(status)[0]+'XX') or op.get('responses',{}).get('default')
-                    if not response:continue
-                    candidate=response.get('content',{}).get(ct.split(';')[0],{}).get('schema') or response.get('schema')
-                    key=(method,safe_url(url),status)
-                    if not candidate or key in validated:continue
-                    validated.add(key)
-                    if '$ref' in json.dumps(candidate):
-                        self.run.add('API / Contract',safe_url(url),'Response contract with references','Contract references are safely resolved','Referenced schema validation is not supported by this build; external references are not fetched.','Blocked');continue
-                    try:
-                        validator=jsonschema.Draft202012Validator(candidate);errors=list(validator.iter_errors(data))
-                        self.run.add('API / Contract',safe_url(url),'Observed response schema','Response matches the declared schema','Response matches declared inline schema' if not errors else f'{len(errors)} schema mismatches; values omitted. Paths: '+', '.join('/'.join(map(str,e.path)) for e in errors[:6]),'Passed' if not errors else 'Failed',severity='Medium' if errors else 'Informational',expectation_source='Discovered OpenAPI contract; inline JSON Schema constraints')
-                    except Exception:self.run.add('API / Contract',safe_url(url),'Response schema validator','Contract is supported','Schema dialect/construct could not be validated safely.','Blocked')
+        from parallel_work import ordered
+        schemas,responses=tuple(self.schemas),tuple(self.responses)
+        def candidates():
+            for spec_url,schema in schemas:
+                for method,url,status,ct,data in responses:
+                    if self.run.cancel.is_set():return
+                    path=urllib.parse.urlsplit(url).path
+                    for template,ops in schema.get('paths',{}).items():
+                        regex='^'+re.sub(r'\{[^}]+\}',r'[^/]+',template)+'$'
+                        if not re.search(regex,path) and not re.search(regex,path[path.find(template.split('{')[0]):]):continue
+                        op=ops.get(method.lower())
+                        if not op:continue
+                        response=op.get('responses',{}).get(str(status)) or op.get('responses',{}).get(str(status)[0]+'XX') or op.get('responses',{}).get('default')
+                        if not response:continue
+                        candidate=response.get('content',{}).get(ct.split(';')[0],{}).get('schema') or response.get('schema')
+                        key=(method,safe_url(url),status)
+                        if not candidate or key in validated:continue
+                        validated.add(key)
+                        yield url,candidate,data
+
+        def validate(item):
+            url,candidate,data=item
+            def check(*args,**kwargs):
+                return args,kwargs
+            if '$ref' in json.dumps(candidate):
+                return check('API / Contract',safe_url(url),'Response contract with references','Contract references are safely resolved','Referenced schema validation is not supported by this build; external references are not fetched.','Blocked')
+            try:
+                validator=jsonschema.Draft202012Validator(candidate);errors=list(validator.iter_errors(data))
+                return check('API / Contract',safe_url(url),'Observed response schema','Response matches the declared schema','Response matches declared inline schema' if not errors else f'{len(errors)} schema mismatches; values omitted. Paths: '+', '.join('/'.join(map(str,e.path)) for e in errors[:6]),'Passed' if not errors else 'Failed',severity='Medium' if errors else 'Informational',expectation_source='Discovered OpenAPI contract; inline JSON Schema constraints')
+            except Exception:return check('API / Contract',safe_url(url),'Response schema validator','Contract is supported','Schema dialect/construct could not be validated safely.','Blocked')
+
+        # No extra HTTP calls. Apply results on the event loop in capture order.
+        def validate_all():
+            return list(ordered(self.run,'contracts',validate,candidates(),limit=2))
+        for args,kwargs in await asyncio.to_thread(validate_all):
+            if self.run.cancel.is_set():return
+            self.run.add(*args,**kwargs)
         if not validated:self.run.add('API / Contract','Coverage','Contract operation coverage','Observed operations can be matched to a supported schema','Contract found, but no observed operation matched a supported inline response schema. Unexercised endpoints remain untested.','Blocked')
     def load_source_schemas(self):
         source=self.run.config.get('source')
@@ -397,6 +398,78 @@ class BrowserAudit:
                         d=yaml.safe_load(p.read_text(encoding='utf-8'))
                     if isinstance(d,dict) and ('openapi' in d or 'swagger' in d):self.schemas.append((str(p),d))
                 except Exception:pass
+    def tunnel_blocked(self,message):
+        self.run.add('Safety / Coverage',safe_url(self.root),'Dev Tunnel access prerequisite','The authorized tunnel reaches the application',message,'Blocked',remediation='For a private tunnel, use an authorized Dev Tunnels CLI connection and test the forwarded localhost URL. For public tunnels verify the host and port. Do not expose the AuditPilot server.')
+        self.run.progress('Tunnel access',message,None)
+        self.run.discovery['tunnel_access']={'status':'Blocked','reason':message}
+        return False
+
+    def lost(self,page):
+        return page_lost(page,self.crashed_pages) or self.context_ended or (self.browser is not None and not self.browser.is_connected())
+
+    async def new_main_page(self):
+        # The context's page event also fires for our own replacement tab.
+        self.creating_main=True
+        try:
+            page=await asyncio.wait_for(self.context.new_page(),timeout=10)
+            self.page=page;page.set_default_timeout(8000)
+            page.on('pageerror',self.page_error);page.on('console',self.console_message)
+            page.on('crash',lambda *args:self.crashed_pages.add(page))
+            return page
+        finally:self.creating_main=False
+
+    def mark_interrupted(self,reason):
+        if self.interrupted:return
+        self.interrupted=True
+        self.run.discovery['browser_interruption']={'reason':reason,'replacement_attempts':self.replacement_attempts}
+        self.run.event('browser_status',status='Interrupted',message=reason)
+        self.run.progress('Browser interruption',reason,None)
+        self.run.add('Browser / Execution','Runtime','Testing browser interrupted','Testing session remains available',reason,'Blocked',execution_failure=True,execution_reason='Timing or transport')
+
+    async def recover_main_page(self,old):
+        if self.run.cancel.is_set() or self.replacement_attempts>=1 or self.context_ended or not self.browser or not self.browser.is_connected():return None
+        # Only recover in the existing context. Do not reopen a closed browser,
+        # replay credentials, or navigate back to the interrupted write operation.
+        self.replacement_attempts+=1
+        try:
+            page=await self.new_main_page()
+            if self.lost(page):return None
+            if old in self.crashed_pages and not old.is_closed():
+                try:await asyncio.wait_for(old.close(),timeout=3)
+                except Exception:pass
+            self.run.progress('Browser recovery','Opened one replacement testing tab. Continuing with remaining queued pages; interrupted cases are not replayed.',None)
+            self.run.discovery['browser_recovery']={'replacement_tabs':self.replacement_attempts,'status':'Replacement opened'}
+            self.run.event('browser_status',status='Open',message='Testing resumed in a replacement tab in the same isolated session.')
+            return page
+        except Exception:
+            return None
+
+    async def open_entry(self,page):
+        tunnel=is_dev_tunnel(self.root)
+        self.tunnel_entry_opening=tunnel
+        if tunnel:self.run.progress('Tunnel access','Opening the selected Microsoft Dev Tunnel with its supported automation header.',None)
+        try:
+            response=await page.goto(self.root,wait_until='domcontentloaded',timeout=35000)
+            if not tunnel:return True
+            if origin(page.url)!=origin(self.root):
+                return self.tunnel_blocked('Tunnel redirected outside the selected origin. Private tunnel sign-in or an external redirect may be required; automatic crawling stopped.')
+            message=entry_status_message(response.status) if response else ''
+            if message:return self.tunnel_blocked(message)
+            try:
+                screen=await asyncio.wait_for(page.evaluate("() => ({title:document.title,text:(document.body?.innerText||'').slice(0,4000)})"),timeout=5)
+                if entry_warning(screen.get('title',''),screen.get('text','')):
+                    return self.tunnel_blocked('The Dev Tunnel warning page is still displayed. Verify the tunnel URL and access configuration; the warning is not the tested application.')
+            except Exception as error:
+                if target_closed(error) or self.lost(page):raise
+            return True
+        except Exception as error:
+            if target_closed(error) or self.lost(page):raise
+            if not tunnel:raise
+            if self.tunnel_redirect:
+                return self.tunnel_blocked('Tunnel redirected outside the selected origin. The isolated browser may need authorized tunnel access; automatic crawling stopped.')
+            return self.tunnel_blocked('Could not open the Dev Tunnel in the testing browser ('+type(error).__name__+'). Verify the host is running, the port is forwarded, access is authorized, and system proxy settings if required.')
+        finally:self.tunnel_entry_opening=False
+
     async def execute(self):
         from playwright.async_api import async_playwright
         self.load_source_schemas();validate_url(self.root)
@@ -404,83 +477,71 @@ class BrowserAudit:
             args={'headless':self.run.config.get('headless',False),'args':['--disable-extensions','--disable-background-networking']}
             if os.name=='nt':args['chromium_sandbox']=True
             args['args']+=self.run.config.get('extra_browser_args',[])[:8]+self.addons.chrome_args()
-<<<<<<< HEAD
             if not args['headless'] and not self.run.config.get('show_browser',False):args['args'].append('--start-minimized')
-=======
->>>>>>> origin/main
             from browser_runtime import resolve_browser
             exe,label=resolve_browser(pw.chromium.executable_path)
             args['executable_path']=exe
             self.run.event('browser_status',status='Opening',message='Opening '+label+' in a separate testing profile.')
-<<<<<<< HEAD
             self.run.progress('Browser','Starting a separate testing session. View testing flow opens its Chrome window when needed.',25)
             # Isolated testing browser bypasses scanner and system proxy settings.
-            args['args'].append('--no-proxy-server')
-            self.browser=await pw.chromium.launch(**args)
+            # Optional system proxy for corporate Dev Tunnel access. Never attach scanner proxy.
+            if not (is_dev_tunnel(self.root) and os.environ.get('AUDITPILOT_USE_SYSTEM_PROXY','').lower() in ('1','true','yes')):
+                args['args'].append('--no-proxy-server')
+            with self.run.performance.measure('browser_launch'):
+                self.browser=await pw.chromium.launch(**args)
             self.run.tool_versions['Chromium']=self.browser.version
-            self.context=await self.browser.new_context(viewport={'width':1440,'height':900},ignore_https_errors=bool(self.proxy),service_workers='block',accept_downloads=False)
+            self.context=await self.browser.new_context(viewport={'width':1440,'height':900},ignore_https_errors=bool(self.proxy),service_workers='block',accept_downloads=True)
             from interaction_guards import InteractionGuards
             self.guards=InteractionGuards(self);await self.guards.install()
             await self.context.route('**/*',self.route)
+            self.context.on('close',lambda *args:setattr(self,'context_ended',True))
             await self.live.open()
-            page=await self.context.new_page();self.page=page;page.set_default_timeout(8000)
+            page=await self.new_main_page()
             from browser_visibility import background
             await background(self,page)
             if self.run.config.get('show_browser',False):await page.bring_to_front()
             self.run.event('browser_status',status='Open',message='Testing session is running. View testing flow opens the same Chrome session; login remains available here.')
-=======
-            self.run.progress('Browser','Opening visible testing Chrome. No normal Chrome profile/session is attached.',25)
-            if self.proxy:args['proxy']={'server':self.proxy}
-            self.browser=await pw.chromium.launch(**args)
-            self.run.tool_versions['Chromium']=self.browser.version
-            self.context=await self.browser.new_context(viewport={'width':1440,'height':900},ignore_https_errors=bool(self.proxy),service_workers='block',accept_downloads=False)
-            await self.context.route('**/*',self.route)
-            await self.live.open()
-            page=await self.context.new_page();self.page=page;page.set_default_timeout(8000)
-            await page.bring_to_front()
-            self.run.event('browser_status',status='Open',message='Testing Chrome is open. Use its application tab and AuditPilot Live testing tab to watch progress.')
->>>>>>> origin/main
             self.context.on('response',self.response);self.context.on('requestfailed',self.request_failed);self.context.on('requestfinished',self.request_finished)
-            page.on('pageerror',self.page_error)
-            page.on('console',self.console_message)
-            self.context.on('page',lambda p:self.spawn(self.handle_popup(p)))
-<<<<<<< HEAD
+            self.context.on('page',lambda p: None if self.creating_main or p==self.page or p==self.live.page or self.closing else self.spawn(self.handle_popup(p)))
             self.context.on('dialog',lambda d:self.spawn(self.guards.native_dialog(d)))
-=======
-            self.context.on('dialog',lambda d:self.spawn(d.dismiss()))
->>>>>>> origin/main
             try:
-                await page.goto(self.root,wait_until='domcontentloaded',timeout=35000)
-                await page.wait_for_timeout(1200)
+                if not await self.open_entry(page):return
+                if self.lost(page):raise BrowserInterrupted("Testing tab closed during entry navigation.")
+                await wait_ready(self,page,entry=True)
                 self.auth=False
                 if not await self.authentication(page):return
+                if self.lost(page):raise BrowserInterrupted("Testing tab closed during authentication.")
                 # An application may redirect from / to a canonical same-origin dashboard.
                 if origin(page.url)!=origin(self.root):
                     self.run.add('Discovery','Redirect','Target origin changed','Automated exploration stays within the supplied target origin','Login redirected to a different origin; automatic crawling stops to preserve scope.','Blocked');return
-                self.crawler=Explorer(self)
-<<<<<<< HEAD
                 plan=getattr(self.run,'document_plan',None)
+                from single_pass import SinglePass
+                self.single_pass=SinglePass(self,plan)
+                self.crawler=Explorer(self)
                 if plan:
                     for path in plan['pages']:
                         url=urllib.parse.urljoin(self.root,path)
                         self.crawler.add_url(url,'Document page '+path,'Page',self.root)
-                if self.run.config.get('skip_external_workers') and self.run.config.get('allow_active'):
-                    await self.addons.eligibility()
-=======
->>>>>>> origin/main
-                if not self.run.config.get('skip_external_workers'):
+                    for url in self.single_pass.pending_routes():self.crawler.add_url(url,'Document workflow page','Page',self.root)
+                # Validate active permission independently of optional scanner mode.
+                if self.full_audit and not self.run.config.get('skip_external_workers'):
                     for discovered in await self.addons.discovery():self.crawler.add_url(discovered,'Scanner-discovered path','Link',self.root)
+                elif self.run.config.get('allow_active'):
+                    await self.addons.eligibility()
                 await self.crawler.explore(page)
+                page=self.page
+                if self.interrupted or self.lost(page):
+                    if not self.run.cancel.is_set():self.mark_interrupted("Testing Chrome is no longer available. Partial results saved; remaining pages and cases were not executed.")
+                    await self.single_pass.finish(allow_api=False)
+                    return
                 await self.crawler.layouts(page)
-<<<<<<< HEAD
-                from ui_workflows import UIWorkflows
-                await UIWorkflows(self,plan or {}).execute()
-                if plan:
+                await self.single_pass.finish()
+                if self.pending:await asyncio.wait(list(self.pending),timeout=8)
+                if plan and not self.run.cancel.is_set():
+                    # API-only cases do not reopen browser pages.
                     from document_flow import DocumentFlow
                     await DocumentFlow(self,plan).execute()
-=======
->>>>>>> origin/main
-                cookies=await self.context.cookies()
+                cookies=await self.context.cookies() if self.full_audit else []
                 for c in cookies:
                     if re.search(r'session|auth|jwt|token',c['name'],re.I):
                         missing=[x for x in ('secure','httpOnly') if not c.get(x)]
@@ -488,22 +549,30 @@ class BrowserAudit:
                 if self.pending:await asyncio.wait(list(self.pending),timeout=12)
                 if self.crawler:self.crawler.emit()
                 await self.schemas_check()
-                await self.addons.after(page)
+                if self.full_audit:await self.addons.after(page)
                 if self.run.requests:
                     apis=[r for r in self.run.requests if r.get('is_api')]
                     self.run.add('API','Observed traffic','API traffic inventory','Observed requests are recorded with status and timing',f'{len(apis)} fetch/XHR responses observed. Successful transport alone does not prove correct business data.','Passed')
                     slow=[r for r in apis if r['duration_ms']>2000]
-                    for r in slow[:15]:self.run.add('Performance',r['url'],'Slow API observation','Observed timing is reported for review',f"{r['method']} response observed at {r['duration_ms']} ms. 2000 ms is a review threshold, not an agreed SLA.",'Needs Review',severity='Low',confidence='Observation')
+                    for r in (slow[:15] if self.full_audit else []):self.run.add('Performance',r['url'],'Slow API observation','Observed timing is reported for review',f"{r['method']} response observed at {r['duration_ms']} ms. 2000 ms is a review threshold, not an agreed SLA.",'Needs Review',severity='Low',confidence='Observation')
+            except Exception as error:
+                if not (target_closed(error) or isinstance(error,BrowserInterrupted) or self.lost(self.page)):raise
+                if not self.run.cancel.is_set():self.mark_interrupted('Testing Chrome closed or crashed during execution. Partial results are retained; no interrupted operation is replayed.')
+                if self.single_pass:await self.single_pass.finish(allow_api=False)
+                self.run.event('auth_done')
             finally:
-<<<<<<< HEAD
+                self.closing=True
                 self.run.current_module='';self.run.current_page_id='';self.run.current_steps=[];self.run.current_viewport={}
-=======
-                self.run.current_module='';self.run.current_page_id=''
->>>>>>> origin/main
                 for task in list(self.pending):
                     if not task.done():task.cancel()
                 self.addons.close()
-                await self.live.close()
-                await self.context.close();await self.browser.close()
-                self.run.event('browser_status',status='Closed',message='Browser stage ended. Review completed checks and any startup/coverage failures below.')
+                for operation in (self.live.close,self.context.close,self.browser.close):
+                    try:await asyncio.wait_for(operation(),timeout=5)
+                    except Exception as error:
+                        # Teardown must not replace a real execution exception.
+                        if not target_closed(error) and not isinstance(error,TimeoutError):
+                            self.run.progress('Browser cleanup','Cleanup could not complete ('+type(error).__name__+').',None)
+                tunnel_access=self.run.discovery.get('tunnel_access',{})
+                if not self.interrupted:
+                    self.run.event('browser_status',status='Closed',message=tunnel_access.get('reason') or 'Browser stage ended. Review completed checks and any startup/coverage failures below.')
                 # Never persist authentication cookies, tokens, localStorage or raw API bodies.

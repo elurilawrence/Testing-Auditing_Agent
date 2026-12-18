@@ -42,6 +42,27 @@ def bounded_files(root, limit=15000, inventory=None):
                     record.update(status='Blocked',reason='15,000 readable source file limit reached.');return
                 count+=1;yield p
 
+from parallel_work import ordered
+
+def read_source(item):
+    path,record=item
+    try:
+        with path.open('rb') as stream:
+            raw=stream.read(512*1024+1)
+        text=raw.decode('utf8','replace') if len(raw)<=512*1024 else None
+    except OSError:
+        text=None
+    frameworks=set()
+    routes=set()
+    if text:
+        folded=text.lower()
+        frameworks={name for marker,name in FRAMEWORKS.items() if marker.lower() in folded}
+        for pattern in ROUTES:
+            for match in pattern.finditer(text):
+                route=match.group(1)
+                if len(route)<240:routes.add(route)
+    return path,record,text,frameworks,routes
+
 def inspect_source(run):
     value=run.config.get('source','').strip()
     if not value:
@@ -53,34 +74,37 @@ def inspect_source(run):
     frameworks=set(); routes=set(); modules=set(); files=0; content_budget=0; findings=0
     run.progress('Discovery','Inspecting project files without executing project code',5)
     inventory=run.discovery.setdefault('inventory',[])
-    for p in bounded_files(root,inventory=inventory):
-        record=inventory[-1]
-        if run.cancel.is_set():break
-        files+=1
-        if files>=15000:run.discovery['truncated']=True
-        if p.stat().st_size>1024*512:
-            record.update(status='Blocked',reason='File exceeds 512 KB analysis limit.');continue
-        content_budget+=p.stat().st_size
-        if content_budget>60*1024*1024:
-            record.update(status='Blocked',reason='60 MB source reading budget reached; remaining tree not enumerated.');run.discovery['truncated']=True;break
-        rel=str(p.relative_to(root)).replace('\\','/')
-        try:text=p.read_text(encoding='utf-8',errors='replace')
-        except OSError:
+    def candidates():
+        nonlocal files,content_budget
+        for p in bounded_files(root,inventory=inventory):
+            record=inventory[-1]
+            if run.cancel.is_set():break
+            files+=1
+            if files>=15000:run.discovery['truncated']=True
+            try:size=p.stat().st_size
+            except OSError:
+                record.update(status='Blocked',reason='Unable to stat file.');continue
+            if size>1024*512:
+                record.update(status='Blocked',reason='File exceeds 512 KB analysis limit.');continue
+            content_budget+=size
+            if content_budget>60*1024*1024:
+                record.update(status='Blocked',reason='60 MB source reading budget reached; remaining tree not enumerated.');run.discovery['truncated']=True;break
+            yield p,record
+
+    for p,record,text,found_frameworks,found_routes in ordered(run,'source',read_source,candidates()):
+        rel=p.relative_to(root).as_posix()
+        if text is None:
             record.update(status='Blocked',reason='Unable to read file.');continue
         record.update(status='Reviewed',reason='Read-only lexical inspection; no universal semantic call graph claimed.')
         from documentation import index_file
         index_file(run,rel,text)
         if getattr(run,'quality',None):run.quality.source(rel,text)
         if len(p.relative_to(root).parts)>1:modules.add(p.relative_to(root).parts[0])
-        for marker,framework in FRAMEWORKS.items():
-            if marker.lower() in text.lower():frameworks.add(framework)
+        frameworks.update(found_frameworks)
+        routes.update(found_routes)
         if p.suffix in {'.md','.txt'} and len(run.documents)<30:
             # Relevant documentation is indexed locally and never executed.
             run.documents.append({'path':rel,'text':redact(text[:10000])})
-        for pattern in ROUTES:
-            for match in pattern.finditer(text):
-                route=match.group(1)
-                if len(route)<240:routes.add(route)
         if p.name=='package-lock.json':
             try:
                 data=json.loads(text)
@@ -161,9 +185,11 @@ def inspect_sqlite(run):
         if len(snapshots)>5:break
     if not snapshots:
         run.add('Database','Database','Database integrity inspection','An accessible SQLite project database is available','No SQLite snapshot found. Remote MySQL/PostgreSQL/MongoDB integration is not included in this build.','Blocked')
-    for p in snapshots[:5]:
-        if run.cancel.is_set():break
+    def inspect_one(p):
         rel=str(p.relative_to(root))
+        checks=[];names=[];db=None
+        def add(*args,**kwargs):
+            checks.append((args,kwargs))
         try:
             db=sqlite3.connect(p.as_uri()+'?mode=ro',uri=True,timeout=2)
             db.execute('PRAGMA query_only=ON');db.set_progress_handler(lambda:1 if run.cancel.is_set() else 0,10000)
@@ -173,14 +199,21 @@ def inspect_sqlite(run):
             db.set_progress_handler(budget,10000)
             integrity=db.execute('PRAGMA quick_check(20)').fetchmany(20)
             ok=integrity==[('ok',)]
-            run.add('Database',rel,'SQLite integrity','quick_check returns ok','ok' if ok else 'Database reports structural integrity problems (row data omitted).','Passed' if ok else 'Failed',severity='Informational' if ok else 'High')
+            add('Database',rel,'SQLite integrity','quick_check returns ok','ok' if ok else 'Database reports structural integrity problems (row data omitted).','Passed' if ok else 'Failed',severity='Informational' if ok else 'High')
             fk=db.execute('PRAGMA foreign_key_check').fetchmany(20)
-            run.add('Database',rel,'Foreign-key consistency','No declared foreign-key violations',f'{len(fk)} sampled violations; record contents omitted.','Failed' if fk else 'Passed',severity='Medium' if fk else 'Informational')
+            add('Database',rel,'Foreign-key consistency','No declared foreign-key violations',f'{len(fk)} sampled violations; record contents omitted.','Failed' if fk else 'Passed',severity='Medium' if fk else 'Informational')
             tables=db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()
-            run.discovery.setdefault('database_tables',[]).extend(str(x[0]) for x in tables[:100])
-            db.close()
+            names=[str(x[0]) for x in tables[:100]]
         except (sqlite3.Error,OSError) as e:
-            run.add('Database',rel,'Database inspection','Read-only inspection can finish',type(e).__name__+': database unavailable, unsupported or inspection budget exceeded','Blocked')
+            add('Database',rel,'Database inspection','Read-only inspection can finish',type(e).__name__+': database unavailable, unsupported or inspection budget exceeded','Blocked')
+        finally:
+            if db is not None:db.close()
+        return checks,names
+
+    for checks,names in ordered(run,'sqlite',inspect_one,snapshots[:5],limit=2):
+        for args,kwargs in checks:run.add(*args,**kwargs)
+        run.discovery.setdefault('database_tables',[]).extend(names)
+
 
 def make_plan(run):
     constraints=run.discovery.get('constraints',[])

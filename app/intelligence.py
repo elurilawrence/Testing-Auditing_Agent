@@ -1,4 +1,4 @@
-"""Bounded local inference. Model text never becomes executable code or a verdict."""
+"""Bounded optional local or hosted inference. Model text never becomes executable code or a verdict."""
 import json, os, socket, subprocess, time
 from pathlib import Path
 from model import atomic_json, data_root, redact
@@ -19,10 +19,14 @@ def parse_analysis(content):
     raise ValueError('The local model did not return a complete JSON summary.')
 
 def analyze(run):
-<<<<<<< HEAD
+    from ai_manager import read_config, flag, cloud_analysis
+    config=read_config()
+    if run.config.get("offline"):return
+    if config.get("AUDITPILOT_AI_MODE","cloud")=="cloud":
+        if flag(config,"AUDITPILOT_AI_ENABLED"):return cloud_analysis(run,config)
+        return
+    if config.get("AUDITPILOT_AI_MODE")!="local":return
     if os.environ.get('AUDITPILOT_OLLAMA_MODEL'):return ollama_analysis(run)
-=======
->>>>>>> origin/main
     servers=list((ROOT/'tools'/'llama').glob('**/llama-server.exe'))
     models=list((data_root()/'models').glob('*.gguf'))+list((ROOT/'models').glob('*.gguf'))
     if not servers or not models:
@@ -65,7 +69,6 @@ def analyze(run):
             proc.terminate()
             try:proc.wait(timeout=5)
             except subprocess.TimeoutExpired:proc.kill()
-<<<<<<< HEAD
 
 
 def ollama_analysis(run):
@@ -83,5 +86,3 @@ def ollama_analysis(run):
         parsed=parse_analysis(answer['message']['content']);atomic_json(run.path/'ai-analysis.json',redact(parsed));run.tool_versions['Ollama model']=model
         run.add('AI','Local analysis','Local AI suggestions','Suggestions stay separate from executed tests','Optional Ollama suggestions saved to ai-analysis.json. No suggestion is executed or treated as a defect.','Needs Review',confidence='AI inference',evidence=['ai-analysis.json'])
     except Exception as exc:run.add('AI','Local analysis','Local inference completion','Optional local summary completes','Ollama summary unavailable: '+type(exc).__name__+'. Tests and report generation continue.','Blocked')
-=======
->>>>>>> origin/main

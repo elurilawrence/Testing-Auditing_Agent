@@ -19,13 +19,8 @@ def archive(path,files):
 
 def test_default_prompt_outline_exact_sections():
     text=decode_document(ROOT/'resources'/'Testing_Prompt.md');rows=outline(text)
-<<<<<<< HEAD
     assert len(rows)==8
     assert rows[0]['title']=='Application overview' and rows[-1]['title']=='Execution prerequisites and unsupported flows'
-=======
-    assert len(rows)==25
-    assert rows[0]['title']=='Role and Objective' and rows[-1]['title']=='Mandatory Analysis Instructions'
->>>>>>> origin/main
 
 def test_text_encodings_html_and_unsupported(tmp_path):
     p=tmp_path/'test.txt';p.write_text('1. Login\n- Valid identity',encoding='utf-16')
@@ -100,42 +95,28 @@ def test_browser_focus_does_not_reload(local_data):
 def test_document_workspace_upload_copy_toast_issues_and_mobile(local_data,browser_options):
     from playwright.sync_api import sync_playwright,expect
     import os
-<<<<<<< HEAD
-    worker=Worker();worker.state.update(checks=[{'id':'TC-1','category':'API','module':'Users','title':'Endpoint fails','expected':'Success','actual':'HTTP 500','status':'Failed','confidence':'Confirmed','severity':'High','remediation':'Fix API'}],summary={'Failed':1})
-=======
-    worker=Worker();worker.state.update(checks=[{'id':'TC-1','category':'API','module':'Users','title':'Endpoint fails','expected':'Success','actual':'HTTP 500','status':'Failed','severity':'High','remediation':'Fix API'}],summary={'Failed':1})
->>>>>>> origin/main
+    worker=Worker();worker.state.update(running=True,checks=[{'evidence':['GET /users HTTP 500'],'id':'TC-1','category':'API','module':'Users','title':'Endpoint fails','expected':'Success','actual':'HTTP 500','status':'Failed','confidence':'Confirmed','severity':'High','remediation':'Fix API'}],summary={'Failed':1})
     server=Server(0,worker);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as pw:
             browser=pw.chromium.launch(headless=True,executable_path=os.environ['AUDITPILOT_CHROMIUM'],args=browser_options['extra_browser_args'])
             context=browser.new_context(permissions=['clipboard-read','clipboard-write'],viewport={'width':1512,'height':1000});page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
             page.goto(f'http://127.0.0.1:{server.server_port}/')
-<<<<<<< HEAD
             page.locator('#copy-prompt').click();expect(page.locator('#toast')).to_have_text('Prompt copied to clipboard.')
             expected_prompt=(ROOT/'resources/Testing_Prompt.md').read_text().strip()
-            assert page.evaluate('navigator.clipboard.readText()')==expected_prompt
+            assert page.evaluate('navigator.clipboard.readText()').replace('\r\n','\n')==expected_prompt
+            with worker.lock:
+                worker.state['running']=False
+            expect(page.locator('#start')).to_be_enabled()
             page.locator('#document').set_input_files({'name':'requirements.md','mimeType':'text/markdown','buffer':b'## 1. API Testing\n- Verify users endpoint'})
             expect(page.locator('#upload-note')).to_contain_text('requirements.md ready')
             page.locator('#copy-prompt').click();expect(page.locator('#toast')).to_have_text('Prompt copied to clipboard.')
-            assert page.evaluate('navigator.clipboard.readText()')==(ROOT/'resources/Testing_Prompt.md').read_text().strip()
+            assert page.evaluate('navigator.clipboard.readText()').replace('\r\n','\n')==(ROOT/'resources/Testing_Prompt.md').read_text().strip()
             page.locator('.tabs [data-tab=issues]').click();expect(page.locator('#issues')).to_contain_text('Endpoint fails')
             assert page.get_by_role('link',name='Download issues CSV',exact=True).count()==0
             response=page.request.get(f'http://127.0.0.1:{server.server_port}/api/issues');assert response.status==200 and 'Endpoint fails' in response.text()
             # The endpoint remains stable even for legacy clients with a document query.
             response=page.request.get(f'http://127.0.0.1:{server.server_port}/api/prompt?document=legacy-id');assert response.json()['text']==expected_prompt
-=======
-            page.locator('#document').set_input_files({'name':'requirements.md','mimeType':'text/markdown','buffer':b'## 1. API Testing\n- Verify users endpoint'})
-            expect(page.locator('#upload-note')).to_contain_text('requirements.md ready')
-            page.locator('#copy-prompt').click();expect(page.locator('#toast')).to_have_text('Prompt copied to clipboard.')
-            assert page.evaluate('navigator.clipboard.readText()')=='## 1. API Testing\n- Verify users endpoint'
-            page.locator('.tabs [data-tab=issues]').click();expect(page.locator('#issues')).to_contain_text('Confirmed check failure')
-            with page.expect_download() as dl:page.get_by_role('link',name='Download issues CSV',exact=True).click()
-            assert dl.value.suggested_filename=='issues.csv'
-            text=Path(dl.value.path()).read_text(encoding='utf-8-sig');assert 'Endpoint fails' in text
-            # Default prompt remains exact for a fresh client without a selected upload.
-            response=page.request.get(f'http://127.0.0.1:{server.server_port}/api/prompt');assert 'Mandatory Analysis Instructions' in response.json()['text']
->>>>>>> origin/main
             page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             assert not errors
             browser.close()

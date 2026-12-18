@@ -10,7 +10,10 @@ from audit_scope import permits,allowed_read
 METHODS='GET|HEAD|POST|PUT|PATCH|DELETE'
 
 def analyze_document(path,text,cases):
-    endpoints={};pages=set();crud=[];ui_crud=[]
+    endpoints={};pages=set();crud=[];ui_crud=[];functional=[]
+    api_origin=''
+    match=re.search(r'(?im)^\s*[-* ]*\*{0,2}API origin:\*{0,2}\s*`?(https?://[^\s`<>]+)',text)
+    if match:api_origin=match.group(1).rstrip('.,;')
     def endpoint(method,path,reference):
         method=str(method).upper();path=str(path).strip().strip('`.,;')
         if method not in METHODS.split('|') or not path.startswith('/') or path.startswith('//') or len(path)>1000:return
@@ -30,6 +33,8 @@ def analyze_document(path,text,cases):
         except ValueError:continue
     for d in candidates:
         if not isinstance(d,dict) or d.get('auditpilot_document')!=1:continue
+        for row in d.get('functional',[])[:100]:
+            if isinstance(row,dict):functional.append(row)
         for row in d.get('ui_crud',[])[:20]:
             if isinstance(row,dict):ui_crud.append(row)
         for row in d.get('crud',[])[:20]:
@@ -39,12 +44,12 @@ def analyze_document(path,text,cases):
         for p in d.get('pages',[])[:250]:
             if isinstance(p,str) and p.startswith('/') and not p.startswith('//'):pages.add(p)
     return {'source':str(path.name),'modules':sorted({c['module'] for c in cases if c.get('module')}),
-        'pages':sorted(pages)[:250],'endpoints':list(endpoints.values())[:1000],
-        'crud':crud,'ui_crud':ui_crud,'reference_cases':cases,'limits':{'endpoints':1000,'pages':250,'crud_flows':20}}
+        'pages':sorted(pages)[:250],'endpoints':list(endpoints.values())[:1000],'api_origin':api_origin,
+        'crud':crud,'ui_crud':ui_crud,'functional':functional,'reference_cases':cases,'limits':{'endpoints':1000,'pages':250,'crud_flows':20}}
 
 def public_plan(plan):
     """No request values (possibly credentials) are written to disk or sent to the UI."""
-    return redact({**plan,'ui_crud':[{'name':r.get('name','UI CRUD'),'page':r.get('page',''),'collection':r.get('collection',''),'status':'Waiting'} for r in plan.get('ui_crud',[])],'crud':[{'name':str(r.get('name','CRUD workflow')),'collection':str(r.get('collection','')),
+    return redact({**plan,'functional':[{'name':r.get('name','Functional workflow'),'page':r.get('page',''),'kind':r.get('kind',''),'status':'Waiting'} for r in plan.get('functional',[])],'ui_crud':[{'name':r.get('name','UI CRUD'),'page':r.get('page',''),'collection':r.get('collection',''),'status':'Waiting'} for r in plan.get('ui_crud',[])],'crud':[{'name':str(r.get('name','CRUD workflow')),'collection':str(r.get('collection','')),
         'status':'Waiting','reason':'Requires declared disposable collection and explicit request fixtures.'} for r in plan['crud']]})
 
 class DocumentFlow:
@@ -96,23 +101,39 @@ class DocumentFlow:
             return res.status,value
         finally:await res.dispose()
     async def reads(self):
-        observed={(r['method'],urllib.parse.urlsplit(r['url']).path):r for r in self.run.api_results}
+        observed={}
+        for r in self.run.api_results:
+            observed.setdefault((r['method'],urllib.parse.urlsplit(r['url']).path),[]).append(r)
+        observed_origins={origin(r['url']) for r in self.run.api_results if r.get('url','').startswith(('http://','https://'))}
         for item in self.plan['endpoints']:
             row={**item,'id':'DOC-API-'+str(len(self.inventory)+1),'kind':'endpoint','status':'Waiting'};self.inventory.append(row)
-            previous=observed.get((item['method'],urllib.parse.urlsplit(item['path']).path))
+            matches=observed.get((item['method'],urllib.parse.urlsplit(item['path']).path),[])
+            if len({origin(r['url']) for r in matches})>1:
+                self.outcome(row,'Blocked','Endpoint observed on multiple origins; explicit binding required.');continue
+            previous=next((r for r in matches if int(r.get('status') or 0)>=500),matches[-1] if matches else None)
             if previous:
                 # Match transport evidence only; never claim the document business assertion passed.
                 code=int(previous.get('status') or 0)
+                if code>=500:
+                    # The browser has already recorded the actual response; link it instead of making a duplicate failed check.
+                    linked=next((c for c in self.run.checks if previous['id'] in c.get('evidence',[]) and c.get('status')=='Failed'),None)
+                    if linked:self.outcome(row,'Failed',linked['actual'],linked);continue
+                if code in (404,410) and not any(c.get('status')=='Failed' and previous['id'] in c.get('evidence',[]) for c in self.run.checks):
+                    self.outcome(row,'Observed',f'HTTP {code} recorded; expected record/validation outcome is not established.');continue
                 if code>=500 or code in (404,410):
-                    c=self.run.add('API / Document',safe_url(self.url(item['path'])),'Documented endpoint unavailable',
+                    c=self.run.add('API / Document',previous['url'],'Documented endpoint unavailable',
                         'The documented endpoint exists and responds without a server error',f"{item['method']} returned HTTP {code}.",
                         'Failed',severity='Medium',confidence='Confirmed observed response',evidence=[previous['id']],
                         expectation_source='Explicit endpoint in uploaded document')
                     self.outcome(row,'Failed',c['actual'],c)
                 else:self.outcome(row,'Observed',f"Actual HTTP {code} recorded; document business assertion remains unverified.")
                 continue
-            if item['method'] not in ('GET','HEAD') or re.search(r'[{}<>]',item['path']):
+            from single_pass import concrete
+            if item['method'] not in ('GET','HEAD') or not concrete(item['path']):
                 self.outcome(row,'Blocked','Request body/path fixture unavailable. No guessed writes or record IDs were sent.');continue
+            declared=self.plan.get('api_origin','')
+            if any(o!=origin(self.audit.root) for o in observed_origins) or (declared and origin(declared)!=origin(self.audit.root)):
+                self.outcome(row,'Blocked','Unobserved endpoint in split-origin deployment; no request is guessed on the frontend origin. Separate API target authorization and binding required.');continue
             try:
                 status,_=await self.request(item['method'],item['path'])
                 failed=status>=500 or status in (404,410)
@@ -162,6 +183,8 @@ class DocumentFlow:
                 if any(isinstance(v,(dict,list)) for v in payload.values()):raise ValueError('Nested business payloads require a dedicated adapter; no guessed assertions.')
             self.run.progress('Document workflows','Testing '+row['name']+' using disposable records',None)
             code,value=await self.request('POST',collection,create,True)
+            if code>=500 or code==404:
+                self.mismatch(row,'Create operation failed','Declared disposable create operation succeeds',f'POST {collection} returned HTTP {code}.');return
             if code not in (200,201):
                 # A rejected candidate fixture is not sufficient to prove a product defect.
                 raise ValueError(f'Create returned HTTP {code}. No owned record established; business fixture acceptance needs verification.')

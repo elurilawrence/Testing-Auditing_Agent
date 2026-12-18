@@ -75,7 +75,7 @@ def test_dashboard_recovers_timeout_run_and_downloads_pdf_without_retesting(loca
     import os,threading
     from playwright.sync_api import sync_playwright,expect
     from webserver import Worker,Server
-    r=Run({});r.add('API','Records','Saved issue after timeout','Success','HTTP 500','Failed',severity='High');r.save()
+    r=Run({});r.add('API','Records','Saved issue after timeout','Success','HTTP 500','Failed',severity='High',evidence=['GET /records returned HTTP 500']);r.save()
     before=(r.path/'checks.jsonl').read_bytes()
     w=Worker();w.folder=r.path.resolve();w.state.update(phase='Report generation failed',error='TimeoutError: PDF generation exceeded its 90-second budget.')
     server=Server(0,w);threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -84,10 +84,10 @@ def test_dashboard_recovers_timeout_run_and_downloads_pdf_without_retesting(loca
             browser=pw.chromium.launch(headless=True,executable_path=os.environ['AUDITPILOT_CHROMIUM'],args=browser_options['extra_browser_args'])
             page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
             page.goto(f'http://127.0.0.1:{server.server_port}/')
-            page.get_by_role('button',name='Retry PDF',exact=True).click()
+            page.locator('#restore-saved').click()
             link=page.get_by_role('link',name='Download report.pdf',exact=True);expect(link).to_be_visible()
-            expect(page.locator('#error')).to_be_hidden()
             with page.expect_download() as downloaded:link.click()
+            expect(page.locator('#error')).to_be_hidden()
             text='\n'.join(p.extract_text() for p in PdfReader(downloaded.value.path()).pages)
             assert 'Saved issue after timeout' in text
             assert not w.proc and (r.path/'checks.jsonl').read_bytes()==before and not errors
@@ -100,7 +100,7 @@ def test_download_preparation_replaces_legacy_layout_from_saved_results(local_da
     from report_task import report_is_current
     from fallback_pdf import PDF_LAYOUT_MARKER
     run=Run({})
-    run.add('API','Records','Save failed','HTTP 200','HTTP 500','Failed',severity='High')
+    run.add('API','Records','Save failed','HTTP 200','HTTP 500','Failed',severity='High',evidence='POST /records returned HTTP 500')
     run.add('API','Records','Successful save excluded','HTTP 200','HTTP 200','Passed')
     run.save()
     pdf=build_bounded(run.path)
@@ -112,5 +112,5 @@ def test_download_preparation_replaces_legacy_layout_from_saved_results(local_da
     assert worker.prepare_report()['ready']
     assert report_is_current(pdf)
     content='\n'.join(page.extract_text() for page in PdfReader(pdf).pages)
-    assert 'Failed Test Report' in content and 'Save failed' in content
+    assert 'Software Functional Testing Report' in content and 'Save failed' in content
     assert 'Successful save excluded' not in content and not worker.proc

@@ -3,8 +3,10 @@ from __future__ import annotations
 import asyncio,dataclasses,hashlib,json,re,time,urllib.parse
 from collections import deque,Counter
 from model import safe_url
+from application_map import ApplicationMap
 from policy import navigation_allowed,origin,MUTATION
 from page_recovery import PAGE_SCREEN,MissingPage,missing_page_reason
+from single_pass import route_key, MODULE_SIGNATURE
 
 ASSET=re.compile(r'\.(?:js|css|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|mp4|webm|mp3|pdf|docx?|xlsx?|zip|csv)(?:$|[?#])',re.I)
 UNSAFE_TEXT=re.compile(r'\b(?:delete|remove|destroy|save|submit|purchase|payment|pay|checkout|transfer|send|resend|invite|approve|reject|publish|upload|book|cancel|logout|log out|sign out|unsubscribe|reset password|add new|create new|edit|assign)\b',re.I)
@@ -79,16 +81,57 @@ class Task:
     control:dict|None=None
     context_heading:str=''
 
+# Do not rely on text length alone. A script can replace a table with
+# another of the same size, or start an API request between samples.
+READINESS = r"""() => {
+ const body=document.body;
+ const busy=Array.from(document.querySelectorAll('[aria-busy="true"],[role="progressbar"]:not([aria-valuenow])')).some(e=>e.getClientRects().length && getComputedStyle(e).visibility!=='hidden');
+ const scripted=!!document.querySelector('script,iframe,meta[http-equiv="refresh" i],body[onload],svg[onload]');
+ const text=(body?.innerText||'').trim();
+ const count=document.querySelectorAll('a,button,input,select,textarea,tr,[role=tab]').length;
+ return {static:!scripted && document.readyState==='complete' && !!body && (text.length>0 || count>0),
+         busy, signature:[performance.timeOrigin,location.href,text.length,text.slice(0,128),text.slice(-128),count]};
+}"""
+
+
+async def wait_ready(audit,page,*,entry=False):
+    """Bounded stability check. Keep the bootstrap window for scripted login pages."""
+    start=time.monotonic()
+    deadline=start+(1.2 if entry else 8)
+    previous=None
+    stable_since=None
+    while time.monotonic()<deadline and not audit.run.cancel.is_set():
+        try:
+            remaining=max(.01,deadline-time.monotonic())
+            sample=await asyncio.wait_for(page.evaluate(READINESS),min(2,remaining))
+            now=time.monotonic()
+            if sample['busy'] or audit.api_busy(page):
+                stable_since=None
+            elif stable_since is None or previous!=sample['signature']:
+                stable_since=now
+            elif now-stable_since >= (.075 if sample['static'] else 1.2 if entry else .35):
+                return
+            previous=sample['signature']
+            interval=.08 if sample['static'] else .18
+        except Exception as error:
+            from browser_lifecycle import target_closed
+            if target_closed(error) or getattr(page,'is_closed',lambda:False)():raise
+            stable_since=None
+            interval=.18
+        await asyncio.sleep(min(interval,max(0,deadline-time.monotonic())))
+
+
 class Explorer:
     def __init__(self,audit):
         self.audit=audit;self.run=audit.run;self.root=audit.root
-        self.queue=deque();self.tasks={};self.states=set();self.global_actions=set();self.visited=[];self.excluded=0;self.action_count=0
+        self.queue=deque();self.tasks={};self.states=set();self.global_actions={};self.visited=[];self.excluded=0;self.action_count=0
         self.page_limit=int(self.run.config.get('max_pages',250));self.time_limit=int(self.run.config.get('max_scan_seconds',2700))
         self.max_tasks=1500;self.max_actions=1000;self.started=time.monotonic();self.reason='';self.menu_checks=set()
         self.layout_checked=0;self.layout_samples=0;self.layout_blocked=0
         self.refresh_attempts=set();self.refresh_recovered=set();self.refresh_findings=set()
         self.refreshed_urls=set();self.active_base='';self.active_actions=();self.url_controls={};self.inline_layouts=set()
         self.layout_states={};self.resize_navigation=False
+        self.single_pass=getattr(audit,"single_pass",None);self.menu_pages=set();self.auth_declined=False;self.semantic_actions={};self.app_map=ApplicationMap()
     def snapshot(self):
         check_counts=Counter(c.get('page_id') for c in self.run.checks if c.get('page_id'))
         rows=[{'id':t.key,'name':t.label,'kind':t.kind,'url':safe_url(t.final_url or t.url),'status':t.state,'reason':t.reason,'from':safe_url(t.parent) if t.parent else '',
@@ -97,9 +140,13 @@ class Explorer:
         return {'pages_found':sum(t.state!='Duplicate' for t in self.tasks.values()),'pages_checked':len(self.visited),'pages_pending':counts['Queued']+counts['Checking'],
             'pages_blocked':counts['Blocked'],'pages_failed':counts['Failed'],'duplicates':counts['Duplicate'],'excluded_links':self.excluded,
             'modules_checked':sum(t.kind in ('Menu','Tab','Card') for t in self.visited),'navigation_actions':self.action_count,'pages':rows,
-            'layout_pages_checked':self.layout_checked,'layout_pages_pending':max(0,len(self.visited)-self.layout_checked-self.layout_blocked),
+            'layout_pages_checked':self.layout_checked,'layout_pages_pending':max(0,len(self.visited)-self.layout_checked-self.layout_blocked) if self.audit.viewports else 0,
             'layout_pages_blocked':self.layout_blocked,'screen_sizes_checked':self.layout_samples,'limit_note':self.reason,
-            'pages_refreshed':len(self.refresh_attempts),'pages_recovered_after_refresh':len(self.refresh_recovered)}
+            'partial_pages':sum(t.state=='Checked' and bool(t.reason) for t in self.visited),
+            'pages_refreshed':len(self.refresh_attempts),'pages_recovered_after_refresh':len(self.refresh_recovered),
+            'unique_routes_attempted':len(self.single_pass.routes) if self.single_pass else len({route_key(t.final_url or t.url) for t in self.visited}),
+            'unique_routes_checked':len({route_key(t.final_url or t.url) for t in self.visited}),
+            'unique_routes_discovered':len({route_key(t.final_url or t.url) for t in self.tasks.values() if not t.actions or t.state=='Checked'})}
     def emit(self):
         result=self.snapshot();result.update(self.audit.api_stats());self.run.coverage=result;self.run.event('coverage',coverage=result)
     def allowed(self,url):return navigation_allowed(url,self.root) and not ASSET.search(url)
@@ -107,49 +154,62 @@ class Explorer:
         try:url=canonical(url)
         except ValueError:return
         if not self.allowed(url):self.excluded+=1;return
-        key=hashlib.sha256(('url:'+url).encode()).hexdigest()[:16]
+        # Route patterns in a document are not executable URLs. Discover concrete links instead.
+        path=urllib.parse.unquote(urllib.parse.urlsplit(url).path)
+        if re.search(r'(?:^|/):[A-Za-z_][\w-]*(?:/|$)|\{[^/]+\}',path):
+            self.excluded+=1;return
+        key=hashlib.sha256(('url:'+(route_key(url) if self.single_pass else url)).encode()).hexdigest()[:16]
+        if self.single_pass and route_key(url) in self.single_pass.routes and key not in self.tasks:return
         if control:self.url_controls[url]=control
         if key in self.tasks:
             if control and not self.tasks[key].control:self.tasks[key].control=control
-            return
+            return key
         if len(self.tasks)>=self.max_tasks:self.reason='Discovered navigation exceeded the safety queue limit.';return
         task=Task(key,url,label[:140] or urllib.parse.urlsplit(url).path or 'Home',kind,parent=parent,control=control)
         self.tasks[key]=task;self.queue.append(task)
+        return key
     def add_action(self,base,action):
         if UNSAFE_TEXT.search(action['text']) or UTILITY_TEXT.search(action['text']) or action['text'].strip().lower() in ('submit','ok','yes','confirm'):self.excluded+=1;return
-        if len(base.actions)>=5:self.excluded+=1;return
+        if len(base.actions)>=5 or any(self.action_key(a)==self.action_key(action) for a in base.actions):self.excluded+=1;return
+        if self.single_pass:
+            # Menu expanders were already opened in-place for discovery; don't queue them again.
+            if action.get('kind')=='Menu' and action.get('expanded') is not None:return
+            semantic=(route_key(base.url),base.context_heading if not action.get('global') else '',action.get('kind'),action.get('label') or action.get('text'),action.get('role'))
+            if semantic in self.semantic_actions:return self.semantic_actions[semantic]
         if action.get('global'):
             global_key=(action['selector'],action['text'])
-            if global_key in self.global_actions:return
-            self.global_actions.add(global_key)
+            if global_key in self.global_actions:return self.global_actions[global_key]
         actions=base.actions+(action,)
         identity=canonical(base.url)+json.dumps([(x['selector'],x['text']) for x in actions])
         key=hashlib.sha256(identity.encode()).hexdigest()[:16]
-        if key in self.tasks:return
+        if key in self.tasks:return key
         if len(self.tasks)>=self.max_tasks:self.reason='Discovered navigation exceeded the safety queue limit.';return
         task=Task(key,base.url,action['label'],action['kind'],actions,parent=base.final_url or base.url,context_heading=base.context_heading)
         self.tasks[key]=task
-        if not action.get('global'):self.queue.appendleft(task)
-        else:self.queue.append(task)
+        # Breadth-first: a single page's controls cannot starve the other routes.
+        self.queue.append(task)
+        if self.single_pass:self.semantic_actions[semantic]=key
+        if action.get('global'):self.global_actions[global_key]=key
+        return key
+
+    def record_links(self, task, url, links):
+        for item in links:
+            target=self.add_url(item['url'],item['label'],item['kind'],url,item.get('control'))
+            self.app_map.connect(task.key,target,item['kind'])
+
     async def ready(self,page):
-        previous=None;stable=0
-        deadline=time.monotonic()+8
-        while time.monotonic()<deadline:
-            if self.run.cancel.is_set():return
-            try:
-                sig=await page.evaluate("() => (document.body?.innerText||'').length+'|'+document.querySelectorAll('a,button,[role=tab]').length")
-                stable=stable+1 if sig==previous else 0;previous=sig
-                if stable>=2 and not self.audit.api_busy(page):return
-            except Exception:pass
-            await page.wait_for_timeout(180)
+        await wait_ready(self.audit,page)
     async def menus(self,page):
         opened=set()
+        page_key=route_key(page.url)
+        if self.single_pass and page_key in self.menu_pages:return
+        if self.single_pass:self.menu_pages.add(page_key)
         for _ in range(4):
-            collected=await page.evaluate(COLLECT);changed=False
+            collected=await asyncio.wait_for(page.evaluate(COLLECT),timeout=5);changed=False
             for item in collected['actions']:
                 key=(item['selector'],item['text'])
                 if key in opened or item.get('expanded')!='false' or UNSAFE_TEXT.search(item['text']):continue
-                if item['kind']!='Menu':continue
+                if item['kind']!='Menu' or (not getattr(self.audit,'full_audit',True) and not item.get('global') and not re.search(r'^(?:menu|open menu|navigation|toggle navigation)$',item['text'],re.I)):continue
                 opened.add(key)
                 try:
                     button=page.locator(item['selector']).first
@@ -161,42 +221,50 @@ class Explorer:
                         self.run.add('Functional / Navigation',safe_url(page.url),'Menu opened','The menu opens when clicked',item['text']+' was opened to discover its pages.','Passed')
                 except Exception:pass
                 if len(opened)>=16:return
-            if not changed:return
+            if not changed:return collected
     async def find_control(self,page,action):
         # Resolve again after a route/tab change; old nth-child selectors may point elsewhere.
-        collected=await page.evaluate(COLLECT)
+        collected=await asyncio.wait_for(page.evaluate(COLLECT),timeout=5)
         candidates=collected['actions']+[x['control'] for x in collected['links'] if x.get('control')]
         matches=[x for x in candidates if (action.get('route_url') and x.get('route_url') and canonical(x['route_url'])==canonical(action['route_url'])) or (not action.get('route_url') and x['text']==action['text'] and (not action.get('label') or x.get('label')==action['label']))]
         matches.sort(key=lambda x:x['selector']!=action['selector'])
+        visible=[]
         for item in matches:
-            locator=page.locator(item['selector']).first
-            if await locator.count() and await locator.is_visible():return locator
+            locator=page.locator(item['selector'])
+            if await locator.count()==1 and await locator.is_visible():
+                if item['selector']==action['selector']:return locator
+                visible.append(locator)
+        if len(visible)==1:return visible[0]
+        if len(visible)>1:return None
         if not action.get('route_url'):
             role=action.get('role') or ('button' if action['tag']=='button' else 'link' if action['tag']=='a' else '')
-            locator=page.get_by_role(role,name=action['text'],exact=True).first if role else page.get_by_text(action['text'],exact=True).first
-            if await locator.count() and await locator.is_visible():return locator
+            locator=page.get_by_role(role,name=action['text'],exact=True) if role else page.get_by_text(action['text'],exact=True)
+            if await locator.count()==1 and await locator.is_visible():return locator
         return None
     async def click(self,page,action):
         locator=await self.find_control(page,action)
         if locator is None:raise ValueError('Navigation control is no longer visible: '+action['text'])
         await locator.click(timeout=5000);self.action_count+=1;await self.ready(page)
-<<<<<<< HEAD
         self.run.current_steps.append({'number':len(self.run.current_steps)+1,'action':'Click navigation control','target':action['text'],'expected':'Selected page/module opens','actual':'Click completed; page settled','status':'Passed'})
-=======
->>>>>>> origin/main
     @staticmethod
     def action_key(action):return (action.get('selector'),action.get('text'),action.get('route_url'))
     async def navigate_to(self,page,url,control=None):
-        if canonical(page.url)==canonical(url):return False
-        await self.menus(page)
+        if (route_key(page.url)==route_key(url) if self.single_pass else canonical(page.url)==canonical(url)):return False
+        await asyncio.wait_for(self.menus(page),timeout=20)
         control=control or self.url_controls.get(canonical(url))
         if not control:
-            links=await page.evaluate(COLLECT)
+            links=await asyncio.wait_for(page.evaluate(COLLECT),timeout=5)
             control=next((x.get('control') for x in links['links'] if canonical(x['url'])==canonical(url)),None)
         if control and not control.get('target_blank') and await self.find_control(page,control) is not None:
             before=canonical(page.url)
-            await self.click(page,control)
-            if canonical(page.url)==before and canonical(page.url)!=canonical(url):raise ValueError('Navigation control did not open its route; the current page was kept for review instead of reloaded.')
+            try:await self.click(page,control)
+            except Exception:
+                if not self.single_pass or canonical(page.url)!=before:raise
+                self.run.progress('Navigation recovery','Opening the known safe route after a navigation-control timeout.',None)
+                await page.goto(url,wait_until='domcontentloaded',timeout=25000);await self.ready(page)
+            if canonical(page.url)==before and canonical(page.url)!=canonical(url):
+                if not self.single_pass:raise ValueError('Navigation control did not open its route; the current page was kept for review instead of reloaded.')
+                await page.goto(url,wait_until='domcontentloaded',timeout=25000);await self.ready(page)
         else:
             await page.goto(url,wait_until='domcontentloaded',timeout=25000);await self.ready(page)
         self.active_base=canonical(page.url);self.active_actions=()
@@ -208,7 +276,7 @@ class Explorer:
         doc_url=urllib.parse.urldefrag(document.get('url',''))[0]
         current=urllib.parse.urldefrag(page.url)[0]
         status=document.get('status') if doc_url==current else None
-        reason=missing_page_reason(await page.evaluate(PAGE_SCREEN),status)
+        reason=missing_page_reason(await asyncio.wait_for(page.evaluate(PAGE_SCREEN),timeout=5),status)
         if reason:raise MissingPage(reason,status)
     async def restore(self,page,task,record=True):
         try:return await self.restore_once(page,task,record)
@@ -253,8 +321,10 @@ class Explorer:
         self.run.add('Navigation',safe_url(page.url),'Page still not found after refresh','The requested page is available after one automatic retry',str(error)+' The refresh allowance for this page/module has been used. Normal checks on this error screen are not counted as a successful page test; remaining queued pages continue.','Failed' if error.confirmed else 'Needs Review',severity='Medium',confidence='Confirmed HTTP status' if error.confirmed else 'Probable page-error screen',evidence=[evidence] if evidence else [],remediation='Check the URL, application route, access requirements and server fallback for client-side routes. Reproduce the missing-page screen before changing routing.')
     async def restore_once(self,page,task,record=True):
         await self.ready(page)
-        await self.menus(page)
-        before=await page.evaluate(FINGERPRINT)
+        if task.actions:await asyncio.wait_for(self.menus(page),timeout=20)
+        before=None
+        if task.actions and record and not self.single_pass:
+            before=await asyncio.wait_for(page.evaluate(FINGERPRINT),timeout=5)
         before_url=canonical(page.url)
         remaining=task.actions
         if not task.actions:
@@ -263,7 +333,7 @@ class Explorer:
         elif task.actions[-1].get('global') and await self.find_control(page,task.actions[-1]) is not None:
             remaining=(task.actions[-1],)
         else:
-            if canonical(page.url)!=canonical(task.url):
+            if (route_key(page.url)!=route_key(task.url) if self.single_pass else canonical(page.url)!=canonical(task.url)):
                 await self.navigate_to(page,task.url);self.active_base=canonical(page.url);self.active_actions=()
             heading=await self.context_heading(page)
             active=self.active_actions if self.active_base==canonical(task.url) else ()
@@ -285,32 +355,47 @@ class Explorer:
                 else:remaining=task.actions[start:]
         for action in remaining:
             if self.run.cancel.is_set():return
+            if self.single_pass:
+                self.action_before_url=page.url;self.action_before_signature=await asyncio.wait_for(page.evaluate(MODULE_SIGNATURE),timeout=5)
             try:
                 await self.click(page,action)
             except ValueError as e:
                 if not str(e).startswith('Navigation control is no longer visible:'):raise
-                await self.ready(page);await self.menus(page)
+                await self.ready(page)
+                self.menu_pages.discard(route_key(page.url))
+                await self.menus(page)
                 await self.click(page,action)
             if not navigation_allowed(page.url,self.root):raise ValueError('Navigation left the allowed website or opened an unsafe action.')
             await self.check_page(page)
             if await self.audit.is_login(page):
-                if not await self.audit.authentication(page):raise ValueError('Login was not completed for this module.')
+                self.app_map.login.add(task.key)
+                if self.auth_declined or not await self.audit.authentication(page):
+                    self.auth_declined=True;raise ValueError('Login was not completed for this module.')
                 await self.check_page(page)
             await self.menus(page)
         await self.check_page(page)
         if await self.audit.is_login(page):
-            if not await self.audit.authentication(page):raise ValueError('Login was not completed for this page.')
-            await self.check_page(page)
+            explicit_login=self.single_pass and not task.actions and route_key(page.url)==route_key(task.url) and bool(re.search(r'/(?:login|log-in|signin|sign-in|register|registration|auth)(?:/|$)',urllib.parse.urlsplit(page.url).path,re.I))
+            if not explicit_login:
+                self.app_map.login.add(task.key)
+                if self.auth_declined or not await self.audit.authentication(page):
+                    self.auth_declined=True;raise ValueError('Login was not completed for this page.')
+                await self.check_page(page)
         self.active_base=canonical(page.url)
         self.active_actions=task.actions if canonical(page.url)==canonical(task.url) else ()
-        after=await page.evaluate(FINGERPRINT)
-        if task.actions and record:
+        # Single-pass identity is sampled once, after dialog recovery.
+        after=None if self.single_pass else await asyncio.wait_for(page.evaluate(FINGERPRINT),timeout=5)
+        if task.actions and record and not self.single_pass:
             action=task.actions[-1]
             self.run.add('Functional / Navigation',safe_url(page.url),'Page or module opened','The selected navigation control opens its content',f"{action['label']}: "+('page content changed.' if before!=after or canonical(page.url)!=before_url else 'no new content was detected; this may already be the active page.'),'Passed' if before!=after or canonical(page.url)!=before_url else 'Needs Review')
         task.final_url=page.url
+        if self.single_pass and not task.actions and route_key(page.url)!=route_key(task.url):
+            target=self.add_url(page.url,'Redirect destination','Page',task.url)
+            self.app_map.connect(task.key,target,'Redirect')
+            raise ValueError('Requested route redirected to a different page; destination queued separately.')
         return after
     async def context_heading(self,page):
-        return await page.evaluate("() => {const s=document.querySelector('main,[role=main],.main-content,.page-content')||document.body;return (s.querySelector('h1,h2')?.innerText||'').trim().slice(0,160)}")
+        return await asyncio.wait_for(page.evaluate("() => {const s=document.querySelector('main,[role=main],.main-content,.page-content')||document.body;return (s.querySelector('h1,h2')?.innerText||'').trim().slice(0,160)}"),timeout=5)
     async def functional(self,page,task):
         info=await page.evaluate("""() => ({title:document.title,bodyLength:(document.body?.innerText||'').trim().length,headings:[...document.querySelectorAll('h1,h2')].map(e=>e.innerText).slice(0,5),tables:[...document.querySelectorAll('table')].slice(0,8).map(t=>({headers:t.querySelectorAll('th').length,rows:t.querySelectorAll('tbody tr').length})),dropdowns:[...document.querySelectorAll('select')].slice(0,15).map(e=>({name:e.getAttribute('aria-label')||e.name||e.id||'Dropdown',options:e.options.length,disabled:e.disabled})),loading:[...document.querySelectorAll('[aria-busy=true]')].length})""")
         module=safe_url(page.url)
@@ -328,62 +413,161 @@ class Explorer:
             self.run.add('Functional / Tables',module,'Table displayed','The table is available for review',f"Table {i+1}: {table['headers']} column headings and {table['rows']} visible rows. Data correctness needs an independent expected result.",'Passed')
         if info['loading']:self.run.add('Functional / Page',module,'Loading indicator still visible','Page loading finishes',f"{info['loading']} busy regions remained after the page settled. Check whether data finished loading.",'Needs Review',severity='Low')
         timing=await page.evaluate("() => {const n=performance.getEntriesByType('navigation')[0];return n?{pageReadyMs:Math.round(n.domContentLoadedEventEnd),firstByteMs:Math.round(n.responseStart-n.requestStart)}:null}")
-        if timing:self.run.add('Performance',module,'Page loading time','Loading time is measured for the opened document',json.dumps(timing)+'; values are milliseconds, not a load-test result.','Passed')
-        await self.audit.constraints(page)
+        if timing and getattr(self.audit,"full_audit",True):self.run.add('Performance',module,'Page loading time','Loading time is measured for the opened document',json.dumps(timing)+'; values are milliseconds, not a load-test result.','Passed')
+        if not self.single_pass or getattr(self.audit,"full_audit",True):await self.audit.constraints(page)
         return not bool(data_error)
+    def browser_lost(self,page):
+        # Real audit supplies crash/context state; fixture adapters may only expose page closure.
+        check=getattr(self.audit,'lost',None)
+        return check(page) if check else bool(getattr(page,"is_closed",lambda:False)())
     async def explore(self,page):
-        self.add_url(page.url,'Starting page');self.emit()
+        try:
+            await self._explore(page)
+        finally:
+            self.app_map.export(self)
+
+    async def _explore(self,page):
+        self.app_map.entry_login=bool(getattr(self.audit,'auth_urls',()))
+        self.app_map.entry_id=self.add_url(page.url,'Starting page')
+        if self.single_pass:
+            key=route_key(page.url)
+            for t in list(self.queue):
+                if not t.actions and route_key(t.url)==key:
+                    self.queue.remove(t);self.queue.appendleft(t);break
+        self.emit()
         while self.queue and len(self.visited)<self.page_limit and time.monotonic()-self.started<self.time_limit and self.action_count<self.max_actions and not self.run.cancel.is_set():
-            task=self.queue.popleft();task.state='Checking';self.emit()
-<<<<<<< HEAD
+            if self.browser_lost(page):
+                replacement=await self.audit.recover_main_page(page) if hasattr(self.audit,'recover_main_page') else None
+                if replacement is None:
+                    self.reason='Testing browser closed or crashed. Remaining pages were not executed.'
+                    if hasattr(self.audit,'mark_interrupted'):self.audit.mark_interrupted(self.reason)
+                    break
+                page=replacement;self.active_base='';self.active_actions=();self.menu_pages.clear()
+            task=self.queue.popleft()
+            if self.single_pass and not task.actions and route_key(task.url) in self.single_pass.routes:
+                task.state='Duplicate';task.reason='Route already tested; no repeat navigation.';self.emit();continue
+            page_started=time.perf_counter()
+            task.state='Checking';self.emit()
             self.run.current_module=task.label;self.run.current_page_id=task.key;self.run.current_steps=[]
             self.run.progress('Pages & modules',f'Opening {task.label} · {len(self.visited)} checked, {len(self.queue)} waiting',35)
             try:
+                self.action_before_url="";self.action_before_signature=""
+                if page.url=='about:blank':
+                    # A replacement tab starts blank; only navigate to a known in-scope queued route.
+                    if not navigation_allowed(task.url,self.root):raise ValueError('Recovery route outside approved scope.')
+                    await page.goto(task.url,wait_until='domcontentloaded',timeout=25000)
+                    await self.ready(page)
+                # Navigation itself is bounded except for the existing explicit login flow.
                 fingerprint=await self.restore(page,task)
                 self.run.current_steps.insert(0,{'number':1,'action':'Open discovered module','target':safe_url(page.url),'expected':'Module opens','actual':'Module opened','status':'Passed'})
                 guards=getattr(self.audit,'guards',None)
                 if guards:
                     from interaction_guards import DIALOGS
                     if await page.locator(DIALOGS).count():
-                        await self.audit.analyze(page,'dialog-'+task.key+'-desktop')
-                        await self.layout_current(page,task)
-                    await guards.recover(page)
-=======
-            self.run.current_module=task.label;self.run.current_page_id=task.key
-            self.run.progress('Pages & modules',f'Opening {task.label} · {len(self.visited)} checked, {len(self.queue)} waiting',35)
-            try:
-                fingerprint=await self.restore(page,task)
->>>>>>> origin/main
+                        if getattr(self.audit,'full_audit',True):
+                            await asyncio.wait_for(self.audit.analyze(page,'dialog-'+task.key+'-desktop'),timeout=30)
+                    await asyncio.wait_for(guards.recover(page),timeout=10)
                 if self.run.cancel.is_set():task.state='Blocked';task.reason='Scan stopped by user.';break
-                identity=canonical(page.url)+'|'+hashlib.sha256((fingerprint or '').encode()).hexdigest()
-                if identity in self.states:task.state='Duplicate';task.reason='This page/content was already checked.';self.emit();continue
-                self.states.add(identity)
-                functional_ok=await self.functional(page,task)
-                await self.audit.analyze(page,f'page-{task.key}-desktop')
-                await self.audit.axe(page)
-                links=await page.evaluate(COLLECT)
-                for item in links['links']:self.add_url(item['url'],item['label'],item['kind'],page.url,item.get('control'))
+                if self.single_pass:
+                    signature=await asyncio.wait_for(page.evaluate(MODULE_SIGNATURE),timeout=5)
+                    state=self.single_pass.enter(page.url,signature,self.action_before_signature,task.actions[-1] if task.actions else None,bool(self.action_before_url) and route_key(self.action_before_url)==route_key(page.url))
+                    if state=='duplicate':task.state='Duplicate';task.reason='Route or navigation state already exercised; no repeated functional checks.';self.emit();continue
+                else:
+                    identity=canonical(page.url)+'|'+hashlib.sha256((fingerprint or '').encode()).hexdigest()
+                    if identity in self.states:task.state='Duplicate';task.reason='This page/content was already checked.';self.emit();continue
+                    self.states.add(identity)
+                await self.app_map.observe(page,task.key)
+                functional_ok=await asyncio.wait_for(self.functional(page,task),timeout=20)
+                links=await asyncio.wait_for(self.menus(page),timeout=20)
+                if links is None:
+                    links=await asyncio.wait_for(page.evaluate(COLLECT),timeout=8)
+                self.record_links(task,page.url,links['links'])
                 # For route changes, future navigation starts from the destination URL.
                 base=Task(task.key,page.url,task.label,task.kind,task.actions if canonical(page.url)==canonical(task.url) else (),final_url=page.url,context_heading=await self.context_heading(page))
-                for action in links['actions']:self.add_action(base,action)
-                if functional_ok:await self.layout_current(page,task)
-                task.state='Checked' if functional_ok else 'Blocked'
-                if functional_ok:
-                    self.visited.append(task)
-                    self.run.pages.append({'url':safe_url(page.url),'title':await page.title(),'name':task.label,'kind':task.kind,'navigation_steps':len(task.actions)})
+                for action in links['actions']:
+                    target=self.add_action(base,action)
+                    self.app_map.connect(task.key,target,action['kind'])
+                if self.single_pass:
+                    # Complete local tab/module actions before moving to the next route.
+                    # Stable partition in one pass. Avoid removing each entry from the middle.
+                    current=route_key(page.url)
+                    local,other=deque(),deque()
+                    for candidate in self.queue:
+                        bucket=local if candidate.actions and route_key(candidate.url)==current else other
+                        bucket.append(candidate)
+                    local.extend(other)
+                    self.queue=local
+                task.state='Checking' if functional_ok else 'Blocked'
+                page_record={'url':safe_url(page.url),'title':await page.title(),'name':task.label,'kind':task.kind,'navigation_steps':len(task.actions)}
                 if functional_ok:
                     from functional_reads import ReadChecks
-                    try:await ReadChecks(self,page,task).execute()
-                    except Exception as e:self.run.add('Functional / Read controls',safe_url(task.final_url or task.url),'Read control exercise incomplete','Read-only probes complete safely',type(e).__name__,'Blocked')
+                    from functional_discovery import discover
+                    for label,operation,seconds in (
+                        ('Search, filters and pagination',lambda:ReadChecks(self,page,task).execute(),65),
+                        ('Visible field and control discovery',lambda:discover(self,page,task),30),
+                    ):
+                        if self.run.cancel.is_set() or page.is_closed() or route_key(page.url)!=route_key(task.final_url):
+                            task.reason='Some page checks were not reached because the browser state changed or the run stopped.';break
+                        self.run.progress('Functional controls',f'{task.label}: {label}',None)
+                        try:await asyncio.wait_for(operation(),timeout=seconds)
+                        except Exception as e:
+                            from browser_lifecycle import target_closed
+                            if target_closed(e) or self.browser_lost(page):raise
+                            reason=f'{label} exceeded its {seconds}-second budget.' if isinstance(e,TimeoutError) else f'{label} could not complete ({type(e).__name__}).'
+                            task.reason=reason
+                            self.run.add('Functional / Read controls',safe_url(task.final_url or task.url),'Read control exercise incomplete','Read-only probes complete safely',reason+' Remaining independent checks continue when the page is still safe.','Blocked',execution_failure=True,execution_reason='Timing or transport')
+                if functional_ok and not self.run.cancel.is_set() and not page.is_closed() and route_key(page.url)==route_key(task.final_url):
+                    await self.app_map.observe(page,task.key)
+                    # A late link still passes through the original scope and queue limits.
+                    try:
+                        late=await asyncio.wait_for(page.evaluate(COLLECT),timeout=2)
+                    except Exception:
+                        self.app_map.failures+=1
+                    else:
+                        known={item['url'] for item in links['links']}
+                        self.record_links(task,page.url,[item for item in late['links'] if item['url'] not in known])
+                    if self.single_pass and not self.run.cancel.is_set() and route_key(page.url)==route_key(task.final_url):
+                        await self.single_pass.on_page(page)
+                        ledger=[r for _,_,r in self.single_pass.entries.values() if r['key'] in self.single_pass.by_route.get(route_key(task.final_url),[])]
+                        if any(r['status'] in ('Blocked','Waiting','Running','Needs Review') for r in ledger):task.reason=task.reason or 'Some document cases remain blocked or need verification; see single-pass.json.'
+                if getattr(self.audit,'full_audit',True) and not self.run.cancel.is_set():
+                    for label,operation,seconds in (
+                        ('Desktop evidence',lambda:self.audit.analyze(page,f'page-{task.key}-desktop'),30),
+                        ('Accessibility',lambda:self.audit.axe(page),25),
+                        ('Screen sizes',lambda:self.layout_current(page,task),90),
+                    ):
+                        if self.run.cancel.is_set() or page.is_closed() or canonical(page.url)!=canonical(task.final_url):break
+                        self.run.progress('Optional audit',f'{task.label}: {label}',None)
+                        try:await asyncio.wait_for(operation(),timeout=seconds)
+                        except Exception as e:self.run.add('Quality / Coverage',safe_url(task.final_url or task.url),label+' incomplete','Optional audit completes',type(e).__name__+'; functional results retained.','Blocked')
+                if self.browser_lost(page):
+                    from browser_lifecycle import BrowserInterrupted
+                    raise BrowserInterrupted("Testing tab lost before the page pass finished.")
+                if functional_ok:
+                    if self.run.cancel.is_set():task.state='Blocked';task.reason='Stopped before the page pass finished.'
+                    else:
+                        task.state='Checked';self.visited.append(task);self.run.pages.append(page_record)
                 self.run.discovery['pages_visited']=len(self.visited);self.emit();self.run.save()
             except MissingPage as e:
                 task.state='Failed' if e.confirmed else 'Blocked';task.reason='Page still not found after one refresh retry. '+str(e)
                 self.emit()
             except Exception as e:
+                from browser_lifecycle import target_closed, BrowserInterrupted
+                if target_closed(e) or isinstance(e,BrowserInterrupted) or self.browser_lost(page):
+                    task.state='Blocked';task.reason='Testing tab closed or crashed during this page; no interrupted operation was replayed.'
+                    self.run.add('Browser / Execution',safe_url(task.url),'Page execution interrupted','Testing tab remains available',task.reason,'Blocked',execution_failure=True,execution_reason='Timing or transport')
+                    self.emit();self.run.save()
+                    if not self.browser_lost(page):
+                        self.reason=task.reason
+                        if hasattr(self.audit,'mark_interrupted'):self.audit.mark_interrupted(task.reason)
+                        break
+                    continue
                 task.state='Blocked';task.reason=str(e)[:250]
-                self.run.add('Navigation',safe_url(task.url),'Could not open page or module','The discovered page/module is accessible',task.label+': '+str(e)[:250],'Blocked');self.emit()
+                self.run.add('Navigation',safe_url(task.url),'Could not open page or module','The discovered page/module is accessible',task.label+': '+str(e)[:250],'Blocked',execution_failure=isinstance(e,TimeoutError),execution_reason='Timing or transport' if isinstance(e,TimeoutError) else '');self.emit()
+            finally:
+                self.run.performance.page(task,page_started)
         if self.queue:
-            reason='Scan stopped by user.' if self.run.cancel.is_set() else 'Page, time or navigation safety limit reached.'
+            reason='Scan stopped by user.' if self.run.cancel.is_set() else self.reason or 'Page, time or navigation safety limit reached.'
             self.reason=self.reason or reason
             for task in self.queue:task.reason=reason
             self.run.add('Discovery','Coverage','Pages still waiting','Discovered pages are checked or explicitly accounted for',f'{len(self.queue)} navigation items remain. {reason}','Blocked')
@@ -408,6 +592,7 @@ class Explorer:
             document=self.audit.documents.get(page,{}).get('sequence')
             for width,height in dict.fromkeys(sizes):
                 if self.run.cancel.is_set() or time.monotonic()-self.started>=self.time_limit:complete=False;break
+                self.run.progress('Screen sizes',f'{task.label}: checking {width} × {height}',None)
                 await page.set_viewport_size({'width':width,'height':height});await self.ready(page)
                 if self.audit.documents.get(page,{}).get('sequence')!=document:
                     self.resize_navigation=True
