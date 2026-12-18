@@ -8,6 +8,7 @@ from navigation import Explorer,canonical,wait_ready
 from authentication import AuthController,inspect_form
 from dev_tunnels import is_dev_tunnel,navigation_headers,entry_status_message,external_redirect,entry_warning
 from browser_lifecycle import target_closed, page_lost, BrowserInterrupted
+from permission_handling import configure_permissions, CookieConsent, MEDIA_ARGS
 
 ROOT=Path(__file__).resolve().parent.parent
 DOM_ANALYSIS=r'''() => {
@@ -25,7 +26,7 @@ DOM_ANALYSIS=r'''() => {
  }
  const images=[...document.images].filter(e=>visible(e)&&e.complete&&e.naturalWidth===0).slice(0,20).map(e=>({name:e.alt||label(e),src:e.currentSrc||e.src}));
  const fields=[...document.querySelectorAll('input,textarea,select')].filter(visible).slice(0,40).map(e=>({tag:e.tagName,type:e.type||'',name:label(e),required:e.required,min:e.getAttribute('min'),max:e.getAttribute('max'),minLength:e.getAttribute('minlength'),maxLength:e.getAttribute('maxlength'),pattern:!!e.getAttribute('pattern'),hasLabel:!!(e.labels&&e.labels.length)||!!e.getAttribute('aria-label')||!!e.getAttribute('aria-labelledby')}));
- return {title:document.title,bodyTextLength:(document.body?.innerText||'').trim().length,bodyChildren:document.body?.children.length||0,viewport:!!document.querySelector('meta[name=viewport]'),pageWidth:document.documentElement.scrollWidth,width:innerWidth,overflow,overlap,images,fields,links:[...document.querySelectorAll('a[href]')].map(a=>a.href).filter(Boolean).slice(0,400),constraints:fields.filter(e=>e.required||e.min!==null||e.max!==null||e.minLength!==null||e.maxLength!==null)};
+ return {title:document.title,bodyTextLength:(document.body?.innerText||'').trim().length,bodyChildren:document.body?.children.length||0,viewport:!!document.querySelector('meta[name=viewport]'),pageWidth:document.documentElement.scrollWidth,width:innerWidth,height:innerHeight,overflow,overlap,images,fields,links:[...document.querySelectorAll('a[href]')].map(a=>a.href).filter(Boolean).slice(0,400),constraints:fields.filter(e=>e.required||e.min!==null||e.max!==null||e.minLength!==null||e.maxLength!==null)};
 }'''
 
 class BrowserAudit:
@@ -41,6 +42,7 @@ class BrowserAudit:
         self.inflight={};self.document_sequence=0;self.auth_controller=None
         self.tunnel_entry_opening=False;self.tunnel_entry_requests=set();self.tunnel_redirect=False
         self.creating_main=False;self.crashed_pages=set();self.replacement_attempts=0;self.context_ended=False;self.interrupted=False;self.closing=False
+        self._pw=None;self._launch_args=None;self._session_state=None;self.browser_restarts=0
         from browser_addons import BrowserTools
         self.addons=BrowserTools(self)
         from live_view import LiveView
@@ -252,19 +254,21 @@ class BrowserAudit:
                 data=quality_data if quality_data is not None else await self.quality_probe(page)
                 masks.extend(page.locator(selector) for selector in data.get('privacy_selectors',[]))
             # Best-effort masks for sampled visible email/Aadhaar candidates; other displayed data may remain.
-            await page.screenshot(path=str(path),full_page=True,animations='disabled',caret='initial',timeout=15000,
+            responsive=bool(re.search(r'-\d+x\d+-viewport$',slug))
+            await page.screenshot(path=str(path),full_page=not responsive,animations='disabled',caret='initial',timeout=6000 if responsive else 15000,
                 mask=masks)
             return 'evidence/'+path.name
         except Exception:return ''
     async def analyze(self,page,slug):
         self.run.current_viewport=dict(page.viewport_size or {})
+        responsive=bool(re.search(r'-\d+x\d+-viewport$',slug))
         info=await page.evaluate(DOM_ANALYSIS)
         suite=getattr(self.run,'quality',None);quality_data=None
         if suite:
-            try:quality_data=await self.quality_probe(page)
+            try:quality_data=await asyncio.wait_for(self.quality_probe(page),timeout=3 if responsive else 10)
             except Exception as e:
                 self.run.add('Quality / Coverage',safe_url(page.url),'Fixed page probes unavailable','Read-only page probes can run',f'{type(e).__name__}: page probe could not run; fixed rows remain present and unverified.','Blocked')
-        shot=await self.screenshot(page,slug,quality_data)
+        shot=await self.screenshot(page,slug,quality_data) if not (responsive and suite and quality_data is None) else ''
         if suite and quality_data is not None and slug.endswith('-desktop') and slug not in self.quality_pages:
             self.quality_pages.add(slug)
             suite.page(safe_url(page.url),quality_data,[shot] if shot else [])
@@ -275,6 +279,9 @@ class BrowserAudit:
             await asyncio.to_thread(compare,self.run,self.run.path/shot,page.url,slug,size.get('width',0),size.get('height',0))
         ev=[shot] if shot else []
         width=info['width'];module=f'{safe_url(page.url)} @ {width}px'
+        if responsive:
+            self.run.add('Responsive',module,'Viewport dimensions verified','Requested viewport is applied and the page is inspected',f"Measured browser viewport: {width} × {info['height']} px."+(' Viewport screenshot captured.' if shot else ' Screenshot unavailable; layout measurements retained.'),'Passed',evidence=ev)
+            if not shot:self.run.add('Responsive',module,'Viewport screenshot unavailable','Screenshot evidence is captured at the tested size',f"No screenshot was captured at {width} × {info['height']} px.",'Blocked')
         if not info['viewport']:self.run.add('Responsive',module,'Viewport declaration','Mobile viewport is declared','No meta viewport declaration observed.','Needs Review',severity='Low',evidence=ev)
         bad=info['pageWidth']>width+3;confirmed_overflow=False
         if bad and info['overflow']:
@@ -415,21 +422,24 @@ class BrowserAudit:
             self.page=page;page.set_default_timeout(8000)
             page.on('pageerror',self.page_error);page.on('console',self.console_message)
             page.on('crash',lambda *args:self.crashed_pages.add(page))
+            if getattr(self,'consent',None):await self.consent.install(page)
             return page
         finally:self.creating_main=False
 
     def mark_interrupted(self,reason):
         if self.interrupted:return
         self.interrupted=True
-        self.run.discovery['browser_interruption']={'reason':reason,'replacement_attempts':self.replacement_attempts}
+        self.run.discovery['browser_interruption']={'reason':reason,'replacement_attempts':self.replacement_attempts,'browser_restarts':self.browser_restarts}
         self.run.event('browser_status',status='Interrupted',message=reason)
         self.run.progress('Browser interruption',reason,None)
         self.run.add('Browser / Execution','Runtime','Testing browser interrupted','Testing session remains available',reason,'Blocked',execution_failure=True,execution_reason='Timing or transport')
 
     async def recover_main_page(self,old):
-        if self.run.cancel.is_set() or self.replacement_attempts>=1 or self.context_ended or not self.browser or not self.browser.is_connected():return None
-        # Only recover in the existing context. Do not reopen a closed browser,
-        # replay credentials, or navigate back to the interrupted write operation.
+        if self.run.cancel.is_set():return None
+        if self.replacement_attempts>=1 or self.context_ended or not self.browser or not self.browser.is_connected():
+            return await self.restart_session()
+        # Prefer one replacement tab in the existing context before a full restart.
+        # Never replay credentials or an interrupted write operation.
         self.replacement_attempts+=1
         try:
             page=await self.new_main_page()
@@ -442,7 +452,7 @@ class BrowserAudit:
             self.run.event('browser_status',status='Open',message='Testing resumed in a replacement tab in the same isolated session.')
             return page
         except Exception:
-            return None
+            return await self.restart_session()
 
     async def open_entry(self,page):
         tunnel=is_dev_tunnel(self.root)
@@ -470,6 +480,85 @@ class BrowserAudit:
             return self.tunnel_blocked('Could not open the Dev Tunnel in the testing browser ('+type(error).__name__+'). Verify the host is running, the port is forwarded, access is authorized, and system proxy settings if required.')
         finally:self.tunnel_entry_opening=False
 
+    async def launch_session(self):
+        with self.run.performance.measure('browser_launch'):
+            launch_args=dict(self._launch_args)
+            # Never enable fake UI auto-accept globally; use target-only grants.
+            launch_args['args']=[a for a in launch_args.get('args',[]) if a not in MEDIA_ARGS and a.split('=')[0]!='--use-fake-ui-for-media-stream']+MEDIA_ARGS
+            self.browser=await asyncio.wait_for(self._pw.chromium.launch(**launch_args),timeout=45)
+        self.run.tool_versions['Chromium']=self.browser.version
+        options=dict(viewport={'width':1440,'height':900},ignore_https_errors=bool(self.proxy),service_workers='block',accept_downloads=True)
+        if self._session_state is not None:options['storage_state']=self._session_state
+        self.context=await asyncio.wait_for(self.browser.new_context(**options),timeout=20)
+        context=self.context
+        await configure_permissions(self)
+        self.consent=CookieConsent(self)
+        from interaction_guards import InteractionGuards
+        self.guards=InteractionGuards(self);await self.guards.install()
+        await self.context.route('**/*',self.route)
+        self.context.on('close',lambda *args:setattr(self,'context_ended',True) if self.context is context else None)
+        await asyncio.wait_for(self.live.open(),timeout=15)
+        page=await self.new_main_page()
+        from browser_visibility import background
+        try:
+            await asyncio.wait_for(background(self,page),timeout=10)
+            if self.run.config.get('show_browser',False):await asyncio.wait_for(page.bring_to_front(),timeout=5)
+        except Exception:pass
+        self.run.event('browser_status',status='Open',message='Testing session is running. View testing flow opens the same Chrome session; login remains available here.')
+        self.context.on('response',self.response);self.context.on('requestfailed',self.request_failed);self.context.on('requestfinished',self.request_finished)
+        self.context.on('page',lambda p: None if self.creating_main or p==self.page or p==self.live.page or self.closing else self.spawn(self.handle_popup(p)))
+        self.context.on('dialog',lambda d:self.spawn(self.guards.native_dialog(d)))
+        return page
+
+    async def save_session(self):
+        # In-memory only; never persist cookies, storage or credentials to disk.
+        if self.lost(self.page):return
+        try:self._session_state=await asyncio.wait_for(self.context.storage_state(),timeout=5)
+        except Exception:pass
+
+    async def close_session(self):
+        self.closing=True
+        tasks=list(self.pending)
+        for task in tasks:
+            if not task.done():task.cancel()
+        if tasks:await asyncio.wait(tasks,timeout=2)
+        self.pending.clear()
+        for owner in (self.live,self.context,self.browser):
+            if owner is None:continue
+            try:await asyncio.wait_for(owner.close(),timeout=5)
+            except Exception:pass
+
+    async def restart_session(self):
+        if self._pw is None or self.browser_restarts>=2 or self.run.cancel.is_set():return None
+        self.browser_restarts+=1
+        self.run.progress('Browser recovery',f'Restarting the isolated testing browser ({self.browser_restarts}/2). Completed checks are retained; interrupted writes are never replayed.',None)
+        self.run.event('browser_status',status='Recovering',message='Reopening the isolated testing browser.')
+        try:
+            await self.close_session()
+            self.context=None;self.browser=None;self.page=None;self.context_ended=False;self.closing=False
+            self.crashed_pages.clear();self.inflight.clear();self.request_context.clear();self.documents.clear();self.auth_requests.clear()
+            self.auth_urls.clear();self.trusted_api_origins.clear();self.addons.authorization=''
+            self.auth_controller=None;self.auth=False;self.run.active_policy={}
+            for name in ('write_gate','transfer_gate'):
+                if hasattr(self,name):setattr(self,name,None)
+            while True:
+                try:self.commands.get_nowait()
+                except __import__('queue').Empty:break
+            from live_view import LiveView
+            self.live=LiveView(self)
+            page=await self.launch_session()
+            if not await self.open_entry(page):return None
+            await wait_ready(self,page,entry=True)
+            if not await self.authentication(page) or self.lost(page) or origin(page.url)!=origin(self.root):return None
+            await self.save_session()
+            if self.run.config.get('allow_active'):await self.addons.eligibility()
+            self.run.discovery['browser_recovery']={'replacement_tabs':self.replacement_attempts,'browser_restarts':self.browser_restarts,'status':'Browser relaunched'}
+            self.run.event('browser_status',status='Open',message='Testing browser recovered. Continuing queued pages.')
+            return page
+        except Exception as error:
+            self.run.progress('Browser recovery','Recovery failed ('+type(error).__name__+').',None)
+            return None
+
     async def execute(self):
         from playwright.async_api import async_playwright
         self.load_source_schemas();validate_url(self.root)
@@ -487,30 +576,22 @@ class BrowserAudit:
             # Optional system proxy for corporate Dev Tunnel access. Never attach scanner proxy.
             if not (is_dev_tunnel(self.root) and os.environ.get('AUDITPILOT_USE_SYSTEM_PROXY','').lower() in ('1','true','yes')):
                 args['args'].append('--no-proxy-server')
-            with self.run.performance.measure('browser_launch'):
-                self.browser=await pw.chromium.launch(**args)
-            self.run.tool_versions['Chromium']=self.browser.version
-            self.context=await self.browser.new_context(viewport={'width':1440,'height':900},ignore_https_errors=bool(self.proxy),service_workers='block',accept_downloads=True)
-            from interaction_guards import InteractionGuards
-            self.guards=InteractionGuards(self);await self.guards.install()
-            await self.context.route('**/*',self.route)
-            self.context.on('close',lambda *args:setattr(self,'context_ended',True))
-            await self.live.open()
-            page=await self.new_main_page()
-            from browser_visibility import background
-            await background(self,page)
-            if self.run.config.get('show_browser',False):await page.bring_to_front()
-            self.run.event('browser_status',status='Open',message='Testing session is running. View testing flow opens the same Chrome session; login remains available here.')
-            self.context.on('response',self.response);self.context.on('requestfailed',self.request_failed);self.context.on('requestfinished',self.request_finished)
-            self.context.on('page',lambda p: None if self.creating_main or p==self.page or p==self.live.page or self.closing else self.spawn(self.handle_popup(p)))
-            self.context.on('dialog',lambda d:self.spawn(self.guards.native_dialog(d)))
+            self._pw=pw;self._launch_args=args
             try:
-                if not await self.open_entry(page):return
-                if self.lost(page):raise BrowserInterrupted("Testing tab closed during entry navigation.")
-                await wait_ready(self,page,entry=True)
-                self.auth=False
-                if not await self.authentication(page):return
-                if self.lost(page):raise BrowserInterrupted("Testing tab closed during authentication.")
+                page=await self.launch_session()
+                try:
+                    if not await self.open_entry(page):return
+                    if self.lost(page):raise BrowserInterrupted("Testing tab closed during entry navigation.")
+                    await wait_ready(self,page,entry=True)
+                    self.auth=False
+                    if not await self.authentication(page):
+                        self.mark_interrupted('Authentication not completed; protected pages were not tested.');return
+                    if self.lost(page):raise BrowserInterrupted("Testing tab closed during authentication.")
+                except Exception as error:
+                    if not (target_closed(error) or isinstance(error,BrowserInterrupted) or self.lost(page)):raise
+                    page=await self.restart_session()
+                    if page is None:raise BrowserInterrupted('Entry/authentication recovery failed.') from error
+                await self.save_session()
                 # An application may redirect from / to a canonical same-origin dashboard.
                 if origin(page.url)!=origin(self.root):
                     self.run.add('Discovery','Redirect','Target origin changed','Automated exploration stays within the supplied target origin','Login redirected to a different origin; automatic crawling stops to preserve scope.','Blocked');return
@@ -556,22 +637,19 @@ class BrowserAudit:
                     slow=[r for r in apis if r['duration_ms']>2000]
                     for r in (slow[:15] if self.full_audit else []):self.run.add('Performance',r['url'],'Slow API observation','Observed timing is reported for review',f"{r['method']} response observed at {r['duration_ms']} ms. 2000 ms is a review threshold, not an agreed SLA.",'Needs Review',severity='Low',confidence='Observation')
             except Exception as error:
-                if not (target_closed(error) or isinstance(error,BrowserInterrupted) or self.lost(self.page)):raise
+                if not (target_closed(error) or isinstance(error,BrowserInterrupted) or (self.page is not None and self.lost(self.page))):raise
                 if not self.run.cancel.is_set():self.mark_interrupted('Testing Chrome closed or crashed during execution. Partial results are retained; no interrupted operation is replayed.')
                 if self.single_pass:await self.single_pass.finish(allow_api=False)
                 self.run.event('auth_done')
             finally:
                 self.closing=True
                 self.run.current_module='';self.run.current_page_id='';self.run.current_steps=[];self.run.current_viewport={}
-                for task in list(self.pending):
-                    if not task.done():task.cancel()
+                if self.single_pass:
+                    try:await self.single_pass.finish(allow_api=False)
+                    except Exception:pass
+                await self.close_session()
                 self.addons.close()
-                for operation in (self.live.close,self.context.close,self.browser.close):
-                    try:await asyncio.wait_for(operation(),timeout=5)
-                    except Exception as error:
-                        # Teardown must not replace a real execution exception.
-                        if not target_closed(error) and not isinstance(error,TimeoutError):
-                            self.run.progress('Browser cleanup','Cleanup could not complete ('+type(error).__name__+').',None)
+                self._session_state=None;self._pw=None
                 tunnel_access=self.run.discovery.get('tunnel_access',{})
                 if not self.interrupted:
                     self.run.event('browser_status',status='Closed',message=tunnel_access.get('reason') or 'Browser stage ended. Review completed checks and any startup/coverage failures below.')

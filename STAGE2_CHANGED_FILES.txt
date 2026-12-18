@@ -1,0 +1,26 @@
+Stage 2 changes relative to Stage 1.1:
+STAGE2_README.md
+app/engine.py
+app/live_view.py
+app/webserver.py
+tests/stage2_ui_fixture.py
+tests/test_document_drop.py
+tests/test_stage2_workspace.py
+web/app.js
+web/build_styles.py
+web/index.html
+web/live.css
+web/live.html
+web/scss/_integration.scss
+web/scss/_live.scss
+web/scss/_module-selection.scss
+web/scss/_reference-base.scss
+web/scss/_reference-v10-controls.scss
+web/scss/_reference-v11-edge-fix.scss
+web/scss/_reference-v7.scss
+web/scss/_reference-v8.scss
+web/scss/_reference-v9-controls.scss
+web/scss/main.scss
+web/style.css
+web/workspace.js
+STAGE2_CHANGED_FILES.txt

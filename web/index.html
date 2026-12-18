@@ -1,443 +1,788 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
 
+<html data-theme="dark" lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="csrf" content="{{CSRF}}">
-    <title>AuditPilot · Website testing</title>
-    <link rel="stylesheet" href="/style.css">
-    <script src="/app.js" defer></script>
-</head>
+<!-- Embedded Manrope and Inter font licenses:
+Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)
 
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+—————————————————————————————-
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+—————————————————————————————-
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting — in part or in whole — any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+—————————————————————————————-
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+—————————————————————————————-
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting — in part or in whole — any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+-->
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>AuditPilot — Glass Testing Workspace</title>
+
+
+
+
+
+
+
+<meta name="csrf" content="{{CSRF}}"><link href="/style.css" rel="stylesheet"/><script defer="" src="/app.js"></script><script defer="" src="/workspace.js"></script></head>
 <body>
-    <aside>
-        <div class="brand"><span>◈</span> AuditPilot</div>
-        <p class="eyebrow">WEBSITE & DASHBOARD TESTING</p>
-        <nav aria-label="Results navigation"><button data-tab="checks" class="selected">Test results</button><button
-                data-tab="quality" role="tab" aria-selected="false">Fixed quality checks (28)</button><button
-                data-tab="pages">Pages & modules</button><button data-tab="api">API calls</button><button
-                data-tab="tasks">Live checks</button><button data-tab="issues">Issues & downloads</button><button
-                data-tab="tools">Tool coverage</button><button data-tab="logs">Activity log</button><button
-                data-tab="coverage">What gets tested</button></nav>
-        <div class="aside-bottom"><strong>TEST SAFELY</strong>
-            <p>Page checks by default.<br>Pages that need access are listed.</p><small>LOCAL WORKSPACE · v2.0.0</small>
-        </div>
-    </aside>
-    <main>
-        <header>
-            <div>
-                <h1>Understand. Test. Find what needs fixing.</h1>
-                <p>Upload a testing document, open your application, and follow every observed check in one place.</p>
-            </div><span class="badge">LIVE TEST RESULTS</span>
-        </header>
-        <form id="target" class="card target"><label>Website or dashboard URL<input id="url" type="url"
-                    placeholder="https://your-app.com or http://localhost:4200"></label><label
-                class="document-label">Upload testing document<span id="document-drop" class="document-drop"><span
-                        class="drop-title">Drag &amp; drop document here</span><span class="drop-subtitle"
-                        id="drop-subtitle">or browse files</span><input id="document" type="file"
-                        aria-describedby="upload-note"
-                        accept=".txt,.md,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.html,.htm,.xml,.csv,.json,.yaml,.yml,.rtf,.zip"></span></label><button
-                id="copy-prompt" type="button">Copy prompt</button><button id="start" class="primary" type="submit"
-                disabled>Start testing</button>
-            <p class="hint" id="upload-note">Copy prompt to generate Application_Workflow.md from source code, then
-                upload that workflow document for testing. Functional testing follows discovered controls and executable
-                document cases. Maximum 16 MB per file.</p>
-            <details class="project-options">
-                <summary>Add source code for deeper analysis (optional)</summary>
-                <div class="project-inputs"><label>Project folder on this computer<input id="source"
-                            placeholder="D:\Projects\YourApplication" autocomplete="off"></label><label>Or upload a
-                        source ZIP<input id="project" type="file" accept=".zip"></label></div>
-                <p class="hint" id="project-note">Source is inspected without running it. ZIP files can contain nested
+<div class="shell">
+<aside class="sidebar" id="sidebar">
+<div class="brand">
+<div class="logo" data-icon="shield"></div>
+<div><b>AuditPilot</b><small>AI testing workspace</small></div>
+</div>
+<div class="navlabel">WORKSPACE</div>
+<button class="nav active" data-view="dashboard"><span data-icon="grid"></span> Overview</button>
+<button class="nav" data-view="dashboard" id="newNav"><span data-icon="plus"></span> New test</button>
+<button class="nav" data-view="live"><span data-icon="activity"></span> Live testing</button>
+<button class="nav" data-view="reports"><span data-icon="file"></span> Test reports</button>
+<button class="nav" data-view="history"><span data-icon="clock"></span> Test history</button>
+<div class="sidebottom">
+<div class="local"><strong><span class="dot"></span><span id="localStatus">Local engine ready</span></strong>
+<p>Local testing session. Authorized website requests only.</p>
+</div>
+<button class="nav" data-view="settings"><span data-icon="settings"></span> Settings</button>
+<div class="profile">
+<div class="avatar">AP</div>
+<div><b>QA Workspace</b><small>Local session</small></div>
+</div>
+</div>
+</aside>
+<main class="main">
+<header class="top">
+<div class="crumb"><button aria-label="Open navigation" class="iconbtn menu" data-icon="menu" id="menu"></button><span>Workspace</span><span class="crumbarrow" data-icon="chevron"></span><b id="crumb">Overview</b></div>
+<div class="topactions"><button class="theme-btn" id="themeBtn"><span id="themeIcon"></span><span id="themeLabel">Night</span><span class="theme-switch"><i></i></span></button><button aria-label="Help" class="iconbtn" data-icon="help" id="help"></button><button aria-label="Settings" class="iconbtn" data-icon="settings" id="topSettings"></button></div>
+</header>
+<section class="view active" id="dashboard">
+<div class="heading">
+<div>
+<h1>Testing <span>workspace</span></h1>
+<p>Website testing, from discovery to report.</p>
+</div><button class="secondary" data-go="history"><span data-icon="clock"></span> Test history</button>
+</div>
+<div class="glass hero">
+<div class="herohead">
+<div class="tileicon hero-icon" data-icon="globe"></div>
+<div>
+<h2>Start a new test</h2>
+<p>Add a URL and optional test requirements.</p>
+</div>
+</div>
+<form id="target">
+<div class="inputrow"><label class="urlfield"><span data-icon="link"></span><input aria-label="Website URL" id="url" placeholder="https://yourwebsite.com" type="text"/></label>
+<input accept=".txt,.md,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.html,.htm,.xml,.csv,.json,.yaml,.yml,.rtf,.zip" hidden="" id="document" multiple="" type="file"/>
+<button aria-label="Upload document or drop testing documents here" class="secondary upload-btn" id="document-drop" type="button"><span data-icon="upload"></span><span id="uploadLabel">Upload document</span></button>
+<button class="secondary copy-btn" id="copyTextBtn" type="button"><span data-icon="copy"></span><span id="copyLabel">Copy Text</span></button>
+<button class="primary" id="start" type="submit"><span data-icon="play"></span>Start Testing</button>
+</div>
+<div class="attached-files hidden" id="attachedFiles"></div>
+<div class="module-choices" id="moduleChoices"></div>
+<div class="scope-line"><span><span data-icon="shield"></span> Authorized, non-destructive
+                scope</span><small><span id="moduleCount">6 selected modules</span> · PDF, DOCX, XLSX, TXT, JSON or CSV</small></div>
+<div class="notice hidden" id="urlError" role="alert"></div>
+<p class="hint" id="upload-note" role="status"></p><span hidden="" id="drop-subtitle"></span><p class="hint" id="cloud-notice">Start Testing uses local browser automation and configured cloud AI advisory (anonymized observations only). All six coverage scopes run together; availability and evidence determine actual coverage.</p><details class="project-options">
+<summary>Add source code for deeper analysis (optional)</summary>
+<div class="project-inputs"><label>Project folder on this computer<input autocomplete="off" id="source" placeholder="D:\Projects\YourApplication"/></label><label>Or upload a
+                        source ZIP<input accept=".zip" id="project" type="file"/></label></div>
+<p class="hint" id="project-note">Source is inspected without running it. ZIP files can contain nested
                     ZIPs within safe limits.</p>
-            </details><label class="active-permission"><input id="allow-active" type="checkbox"> I authorize bounded
-                active checks on this isolated test environment.</label>
-            <p class="hint">Active checks additionally require a current target-hosted test-environment declaration. No
-                declaration means observation mode; writes/deletes and Excel uploads additionally need document fixtures
-                and declared disposable endpoints. No production stress tests.</p>
-            <p class="hint">Documents: TXT, MD, PDF with text, DOCX, XLSX, PPTX, ODT/ODS/ODP, HTML, XML, CSV, JSON, YAML
-                and RTF. Scans/images need OCR; legacy DOC needs conversion. Only test applications you are authorized
-                to inspect.</p><label class="active-permission"><input id="full-audit" type="checkbox"> Include
-                comprehensive visual, accessibility and browser scanner checks (optional)</label>
-            <p class="hint">Engine revision: Single-pass 2026-12-16. Default: functional-first testing. Optional audits
-                take longer; their findings stay separate from functional bugs.</p>
-            <details class="project-options" id="ai-settings">
-                <summary>Cloud AI assistance (optional)</summary><label class="active-permission"><input id="include-ai"
-                        type="checkbox"> Allow cloud AI to analyze anonymized testing signals for this run.</label>
-                <p class="hint">No source, screenshots, credentials, raw logs or URLs are sent. AI cannot change test
-                    verdicts. Configure your own free-plan keys in the local .env file; no model download is required.
-                </p>
-                <div id="ai-status" aria-live="polite">Checking AI configuration…</div><button type="button"
-                    id="refresh-ai">Refresh AI configuration</button>
-                <p class="hint">Use only unbilled accounts; free quotas and eligibility vary. See AI_SETUP.md.</p>
-            </details>
-        </form>
-        <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
-        <section class="kpis" aria-label="Live result filters"><button type="button" class="card metric selected"
-                data-status="All outcomes" aria-pressed="true"><span>All checks</span><strong
-                    id="total">0</strong><small id="skipped-note">Click to see all results</small></button><button
-                type="button" class="card metric passed" data-status="Passed"
-                aria-pressed="false"><span>Passed</span><strong id="passed">0</strong><small>Working in the checked
-                    scenario</small></button><button type="button" class="card metric failed"
-                data-status="Application bug" aria-pressed="false"><span>Application bugs</span><strong
-                    id="failed">0</strong><small>Unique confirmed functional defects</small></button><button
-                type="button" class="card metric review" data-status="Needs Review" aria-pressed="false"><span>Needs
-                    verification</span><strong id="review">0</strong><small>Possible issues to
-                    verify</small></button><button type="button" class="card metric blocked"
-                data-status="Blocked / skipped" aria-pressed="false"><span>Blocked / skipped</span><strong
-                    id="blocked">0</strong><small>Access or safe setup was missing</small></button></section>
-        <section class="card" aria-label="Execution reliability">
-            <h2>Execution reliability</h2>
-            <div class="area-summary"><button type="button" id="agent-bugs">Application bugs: 0</button><button
-                    type="button" id="agent-failures">Agent execution failures: 0</button><button type="button"
-                    id="agent-other">Other failed checks: 0</button><button type="button" id="raw-failures">All raw
-                    failed checks: 0</button></div>
-            <p id="agent-diagnostics-summary" class="hint">Target: at most 25 agent execution failures per comparable
-                run. Actual application bugs are never capped.</p>
-            <div id="agent-causes" class="hint"></div>
-        </section>
-        <section class="card progress-card">
-            <div class="progress-top"><strong id="phase">Ready to test</strong>
-                <div class="browser-actions"><button id="restore-saved" type="button" disabled>Load last saved
-                        report</button><button id="show-browser-current" disabled>View testing flow</button><button
-                        id="stop" disabled>Stop & save results</button></div>
-            </div>
-            <p id="message" aria-live="polite">Enter a URL, project folder, or both.</p>
-            <p id="completion" class="hint">Completed checks will appear here.</p>
-            <p class="completion-count"><strong id="completed-checks">0</strong> checks completed · result shown
-                separately</p><progress id="progress" max="100" value="0" aria-label="Testing progress"></progress>
-            <p id="error" role="alert" hidden></p>
-        </section>
-        <section id="browser-panel" class="card browser-panel" aria-live="polite">
-            <h2>Testing Chrome: <span id="browser-state">Not started</span></h2>
-            <p id="browser-info">Testing uses a separate session. Viewing Chrome is optional: click View testing flow.
-                Login controls remain available in this dashboard.</p>
-        </section>
-        <section class="coverage-strip" aria-label="Live coverage">
-            <div><span>Pages / modules found</span><strong id="pages-found">0</strong></div>
-            <div><span>Checked</span><strong id="pages-checked">0</strong></div>
-            <div><span>Waiting</span><strong id="pages-waiting">0</strong></div>
-            <div><span>API endpoints seen</span><strong id="apis-found">0</strong></div><button id="show-pages">View
+<button id="copy-prompt" type="button">Copy prompt</button></details><label class="active-permission"><input id="allow-active" type="checkbox"/> I authorize bounded
+                active checks on this isolated test environment.</label><p class="hint">Active checks additionally require a current target-hosted test-environment declaration. Existing safe execution rules remain enforced.</p><input checked="" hidden="" id="full-audit" type="checkbox"/><input checked="" hidden="" id="include-ai" type="checkbox"/></form>
+</div>
+<div class="stats" id="stats"><button class="glass stat metric" data-status="All outcomes"><div class="stathead">Total tests<span class="tileicon" data-icon="file"></span></div><b id="total">0</b><small id="skipped-note">All checks</small></button><button class="glass stat metric" data-status="Passed"><div class="stathead">Passed<span class="tileicon green" data-icon="check"></span></div><b id="passed">0</b><small>Successful checks</small></button><button class="glass stat metric" data-status="Failed"><div class="stathead">Failed<span class="tileicon red" data-icon="x"></span></div><b id="failed">0</b><small>All recorded failed checks</small></button><button class="glass stat metric" data-status="Blocked / skipped"><div class="stathead">Blocked / skipped<span class="tileicon amber" data-icon="clock"></span></div><b id="blocked">0</b><small>Blocked / skipped</small></button></div>
+<div class="workspace" id="work">
+<div class="glass panel" id="preview">
+<div class="panelhead">
+<div>
+<h2>Live test preview</h2>
+<p>Actual browser activity</p>
+</div><button class="secondary" id="togglePreview"><span data-icon="eye"></span> Hide preview</button>
+</div>
+<div class="browser" id="browser">
+<div class="browserbar">
+<div class="lights"><i></i><i></i><i></i></div>
+<div class="address" id="browserUrl">Waiting for website URL</div><span data-icon="refresh"></span>
+</div>
+<div class="screen">
+<div aria-hidden="true" class="scan-rings"><i></i><i></i><i></i></div>
+<div class="screen-message">
+<div class="screenicon" data-icon="scan" id="screenIcon"></div><b id="screenTitle">Ready when you
+                    are</b>
+<p id="screenDesc">Start a test to follow actual browser activity here.</p>
+</div>
+<div class="scan-line"></div>
+<div aria-hidden="true" class="screen-float f1" data-icon="globe"></div>
+<div aria-hidden="true" class="screen-float f2" data-icon="code"></div>
+<div aria-hidden="true" class="screen-float f3" data-icon="shield"></div>
+<div aria-hidden="true" class="screen-float f4" data-icon="zap"></div>
+</div>
+</div>
+<div class="execution-counts" aria-label="Observed execution counts">
+<div><span>Pages checked / discovered</span><strong id="livePageCount">0 / 0</strong></div>
+<div><span>Viewport checks</span><strong id="liveViewportCount">0</strong></div>
+<div><span>API responses</span><strong id="liveApiCount">0</strong></div>
+</div>
+<div class="run-actions hidden" id="runActions"><button class="secondary" id="pause-run">Pause</button><button class="secondary" id="stop">Stop test</button><button class="secondary" id="authBtn">Login
+                input</button><button class="secondary" id="show-browser-current" type="button"><span data-icon="eye"></span>View testing flow</button></div>
+<p class="hint" id="completion">Completed checks will appear here.</p><p class="hint">Completed checks: <strong id="completed-checks">0</strong></p><p class="notice" hidden="" id="error" role="alert"></p><div class="browser-panel" id="browser-panel"><p><strong id="browser-state">Not started</strong> · <span id="browser-info">Start a test to open Testing Chrome.</span></p></div></div>
+<div class="glass panel pipeline">
+<div class="panelhead">
+<div>
+<h2>Testing pipeline</h2>
+<p>Actual activity and results by testing area</p>
+</div><span class="pill" id="runStatus">Ready</span>
+</div>
+<div class="steps" id="steps"></div>
+<p class="hint pipeline-note">Results recorded does not mean full coverage. Checks can continue across pages.</p>
+<p id="phase">Ready to test</p><p id="message">Enter a URL or source project to begin.</p></div>
+<section aria-label="Live coverage" class="glass panel legacy-panel coverage-strip">
+<div><span>Pages / modules found</span><strong id="pages-found">0</strong></div>
+<div><span>Checked</span><strong id="pages-checked">0</strong></div>
+<div><span>Waiting</span><strong id="pages-waiting">0</strong></div>
+<div><span>API endpoints seen</span><strong id="apis-found">0</strong></div><button id="show-pages">View
                 page coverage →</button>
-        </section>
-        <section id="auth" class="card" hidden>
-            <h2 id="auth-title">Sign-in needed</h2>
-            <p id="auth-message">Complete the current sign-in step.</p>
-            <p id="auth-error" role="alert" hidden></p>
-            <div class="login-row" id="identity-row"><label id="identity-label" for="identity">Username /
-                    phone</label><input id="identity" aria-label="Username or phone" autocomplete="off"><button
-                    type="button" id="send-identity">Continue</button></div>
-            <div class="login-row" id="code-row" hidden><label id="code-label" for="secret">Code</label><input
-                    id="secret" type="password" aria-label="Sign-in value" autocomplete="off"><button type="button"
-                    id="send-secret" class="primary">Sign in</button></div>
-            <div class="login-row"><button id="show-browser">View testing flow</button><button id="continue">Continue
-                    after browser login</button><button id="skip-login">Skip this login</button></div><small>Phone
-                login: request OTP first, then enter the received code. Password login: enter username and password
-                before signing in. Values are cleared after submission and excluded from reports.</small>
-        </section>
-        <section class="live-overview">
-            <div class="card live-list">
-                <h2>Pages & modules</h2>
-                <p class="hint">Checked = available safe checks ran; business acceptance still needs evidence.</p>
-                <ul id="module-preview">
-                    <li>Waiting for application discovery.</li>
-                </ul>
-            </div>
-            <div class="card live-list">
-                <h2>API endpoints</h2>
-                <p class="hint">Real responses from opened pages, with failures shown.</p>
-                <ul id="endpoint-preview">
-                    <li>Waiting for API traffic.</li>
-                </ul>
-            </div>
-        </section>
-        <section class="results card">
-            <div class="tabs" role="tablist"><button class="selected" data-tab="checks" role="tab"
-                    aria-selected="true">Results</button><button data-tab="quality" role="tab"
-                    aria-selected="false">Fixed quality checks (28)</button><button data-tab="pages" role="tab"
-                    aria-selected="false">Pages & modules</button><button data-tab="api" role="tab"
-                    aria-selected="false">API calls</button><button data-tab="tasks" role="tab"
-                    aria-selected="false">Live checks</button><button data-tab="issues" role="tab"
-                    aria-selected="false">Issues</button><button data-tab="tools" role="tab"
-                    aria-selected="false">Tools</button><button data-tab="logs" role="tab"
-                    aria-selected="false">Activity</button><button data-tab="coverage" role="tab"
-                    aria-selected="false">Coverage</button></div>
-            <div id="tab-checks" class="tab-panel">
-                <div class="filters"><input id="search" aria-label="Search results"
-                        placeholder="Search a page, module, check or error…"><select id="area"
-                        aria-label="Filter result area">
-                        <option>All areas</option>
-                    </select><select id="filter" aria-label="Filter outcomes">
-                        <option value="All outcomes">All results</option>
-                        <option value="Passed">Passed</option>
-                        <option value="Failed">Failed</option>
-                        <option value="Needs Review">Check manually</option>
-                        <option value="Blocked">Not tested</option>
-                        <option value="Skipped">Skipped</option>
-                        <option value="Blocked / skipped">Blocked / skipped</option>
-                        <option value="Application bug">Application bugs</option>
-                        <option value="Agent execution failure">Agent execution failures</option>
-                        <option value="Other failed check">Other failed checks</option>
-                    </select></div>
-                <p id="result-hint" class="hint">Click any result card above to filter this list.</p>
-                <div id="area-summary" class="area-summary"></div>
-                <div class="table-scroll">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Result</th>
-                                <th>Area</th>
-                                <th>Page / module</th>
-                                <th>What was checked</th>
-                                <th>Priority</th>
-                            </tr>
-                        </thead>
-                        <tbody id="checks">
-                            <tr>
-                                <td colspan="5" class="empty">Results will appear as testing progresses.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <section id="detail">
-                    <p class="muted">Select a result to see what was expected, what happened and how to investigate.</p>
-                </section>
-            </div>
-            <div id="tab-quality" class="tab-panel" hidden>
-                <h2>Fixed quality checks</h2>
-                <p class="hint">The 28 requirements in Quality Check Report.xlsx replace the earlier Excel checklist.
+</section><section class="glass panel legacy-panel live-overview">
+<div class="card live-list">
+<h2>Pages &amp; modules</h2>
+<p class="hint">Checked = available safe checks ran; business acceptance still needs evidence.</p>
+<ul id="module-preview">
+<li>Waiting for application discovery.</li>
+</ul>
+</div>
+<div class="card live-list">
+<h2>API endpoints</h2>
+<p class="hint">Real responses from opened pages, with failures shown.</p>
+<ul id="endpoint-preview">
+<li>Waiting for API traffic.</li>
+</ul>
+</div>
+</section></div>
+<div class="glass panel report">
+<div class="panelhead">
+<div>
+<h2>Test results</h2>
+<p id="resultSummary">Your test findings will appear here.</p>
+</div><button class="secondary" id="dashTable"><span data-icon="table"></span> Table View <span data-icon="chevron"></span></button>
+</div>
+<div class="tablewrap" id="results"></div>
+</div>
+</section>
+<section class="view" id="live">
+<div class="heading">
+<div>
+<h1>Live <span>testing</span></h1>
+<p>Follow the current run and provide login input if needed.</p>
+</div><button class="secondary" data-go="dashboard">Back to overview</button>
+</div>
+<div id="liveHost"></div>
+</section>
+<section class="view" id="reports">
+<div class="heading">
+<div>
+<h1>Test <span>report</span></h1>
+<p id="reportTarget">No completed test yet.</p>
+</div>
+<div class="report-actions no-print"><button class="secondary" id="csv">CSV</button><button class="secondary" id="json">JSON</button><button class="primary" id="pdf"><span data-icon="download"></span> Print /
+              PDF</button><a class="secondary" hidden="" id="excelExport">Excel</a></div>
+</div>
+<div class="stats report-metrics" id="reportMetrics"></div>
+<div class="report-overview">
+<div class="glass panel report-visual">
+<div class="panelhead">
+<div>
+<h2>Execution summary</h2>
+<p>Pass rate among Passed and Failed checks only; not overall coverage</p>
+</div>
+</div>
+<div class="reportgrid">
+<div class="donut" id="donut">
+<div><b id="passRate">—</b><small>Pass rate</small></div>
+</div>
+<div class="report-summary">
+<h3 id="reportTitle">Awaiting test results</h3>
+<div class="legend" id="legend"></div>
+</div>
+</div>
+<p class="report-sources" id="reportSources"></p>
+<div class="report-documents" id="reportDocuments"></div>
+</div>
+<div class="glass panel module-panel">
+<div class="panelhead">
+<div>
+<h2>Module breakdown</h2>
+<p>Recorded outcomes by module (review, blocked and skipped are not passes)</p>
+</div>
+</div>
+<div id="moduleBars"></div>
+</div>
+</div>
+<div class="glass panel report table-entry">
+<div class="panelhead">
+<div>
+<h2>Detailed findings</h2>
+<p>All recorded checks, including failed, blocked, skipped and review-needed outcomes.</p>
+</div><button aria-controls="tableSection" aria-expanded="false" class="primary" id="tableViewBtn"><span data-icon="table"></span><span id="tableToggleText">Table view</span></button>
+</div>
+<div class="hidden" id="tableSection">
+<div class="table-toolbar no-print"><label class="search-field"><span data-icon="search"></span><input aria-label="Search test cases" id="searchResults" placeholder="Search test case..."/></label><select aria-label="Filter status" class="secondary" id="report-filter">
+<option value="all">All statuses</option>
+<option value="Passed">Passed</option>
+<option value="Failed">Failed</option>
+<option value="Pending">All unresolved (review / blocked / skipped)</option>
+<option value="Needs Review">Needs review</option><option value="Blocked">Blocked</option><option value="Skipped">Skipped</option></select><select aria-label="Filter priority" class="secondary" id="priorityFilter">
+<option value="all">All priorities</option>
+<option value="High">High</option>
+<option value="Medium">Medium</option>
+<option value="Low">Low</option>
+</select><button class="secondary" id="resetFilters">Reset</button><span class="row-count" id="rowCount"></span></div>
+<div class="tablewrap" id="detailResults"></div>
+</div>
+</div>
+<section class="glass panel report" aria-labelledby="gapTitle">
+<div class="panelhead"><div><h2 id="gapTitle">Unchecked details &amp; coverage gaps</h2><p>Discovered pages, viewport sweeps, fixed quality checks, workflows and unverified document requirements. Separate from recorded test counts; planned scenarios are not executed results.</p></div></div>
+<div class="table-toolbar"><input id="gapSearch" aria-label="Search coverage gaps" placeholder="Search unchecked details…"/><select id="gapFilter" aria-label="Filter inventory type" class="secondary"><option value="all">All inventory types</option></select><span id="gapCount" class="row-count"></span><button id="gapPrev" class="secondary" type="button">Previous</button><button id="gapNext" class="secondary" type="button">Next</button></div>
+<div class="tablewrap"><table class="coverage-gap-table"><thead><tr><th>Inventory</th><th>ID</th><th>Item</th><th>Route / scope</th><th>Status</th><th>Reason / remaining work</th><th>Linked evidence</th></tr></thead><tbody id="gapRows"></tbody></table></div>
+</section>
+<section class="glass panel legacy-results">
+<div class="tabs" role="tablist"><button aria-selected="true" class="selected" data-tab="checks" role="tab">Results</button><button aria-selected="false" data-tab="quality" role="tab">Fixed quality checks (28)</button><button aria-selected="false" data-tab="pages" role="tab">Pages &amp; modules</button><button aria-selected="false" data-tab="api" role="tab">API calls</button><button aria-selected="false" data-tab="tasks" role="tab">Live checks</button><button aria-selected="false" data-tab="issues" role="tab">Issues</button><button aria-selected="false" data-tab="tools" role="tab">Tools</button><button aria-selected="false" data-tab="logs" role="tab">Activity</button><button aria-selected="false" data-tab="coverage" role="tab">Coverage</button></div>
+<div class="tab-panel" id="tab-checks">
+<div class="filters"><input aria-label="Search results" id="search" placeholder="Search a page, module, check or error…"/><select aria-label="Filter result area" id="area">
+<option>All areas</option>
+</select><select aria-label="Filter outcomes" id="filter">
+<option value="All outcomes">All results</option>
+<option value="Passed">Passed</option>
+<option value="Failed">Failed</option>
+<option value="Needs Review">Check manually</option>
+<option value="Blocked">Not tested</option>
+<option value="Skipped">Skipped</option>
+<option value="Blocked / skipped">Blocked / skipped</option>
+<option value="Application bug">Application bugs</option>
+<option value="Agent execution failure">Agent execution failures</option>
+<option value="Other failed check">Other failed checks</option>
+</select></div>
+<p class="hint" id="result-hint">Click any result card above to filter this list.</p>
+<div class="area-summary" id="area-summary"></div>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Area</th>
+<th>Page / module</th>
+<th>What was checked</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody id="checks">
+<tr>
+<td class="empty" colspan="5">Results will appear as testing progresses.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="detail">
+<p class="muted">Select a result to see what was expected, what happened and how to investigate.</p>
+</section>
+</div>
+<div class="tab-panel" hidden="" id="tab-quality">
+<h2>Fixed quality checks</h2>
+<p class="hint">The 28 requirements in Quality Check Report.xlsx replace the earlier Excel checklist.
                     Uploaded workflow documents add tests. Completed means an observation ran within its stated scope;
                     the full requirement may still need review.</p>
-                <p id="quality-summary" aria-live="polite">Loading fixed checklist…</p>
-                <div class="filters"><input id="quality-search" aria-label="Search fixed quality checks"
-                        placeholder="Find a checkpoint, number or reason…"><select id="quality-filter"
-                        aria-label="Filter fixed quality checks">
-                        <option>All fixed checks</option>
-                        <option>Completed</option>
-                        <option>Waiting</option>
-                        <option>Blocked</option>
-                        <option>Not applicable</option>
-                        <option>Passed</option>
-                        <option>Failed</option>
-                        <option>Needs Review</option>
-                    </select></div>
-                <div class="table-scroll quality-table">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Original checkpoint</th>
-                                <th>Execution</th>
-                                <th>Result</th>
-                                <th>What was verified / remaining scope</th>
-                                <th>Evidence</th>
-                            </tr>
-                        </thead>
-                        <tbody id="quality-checks"></tbody>
-                    </table>
-                </div>
-            </div>
-            <div id="tab-pages" class="tab-panel" hidden>
-                <div class="panel-heading">
-                    <div>
-                        <h2>Page and module coverage</h2>
-                        <p id="coverage-summary">Discovered links, menus, cards and tabs appear here.</p>
-                    </div><input id="page-search" aria-label="Search page coverage"
-                        placeholder="Find a page or module…">
-                </div>
-                <p class="hint">“Checked” means the available safe checks ran. It does not prove that every business
+<p aria-live="polite" id="quality-summary">Loading fixed checklist…</p>
+<div class="filters"><input aria-label="Search fixed quality checks" id="quality-search" placeholder="Find a checkpoint, number or reason…"/><select aria-label="Filter fixed quality checks" id="quality-filter">
+<option>All fixed checks</option>
+<option>Completed</option>
+<option>Waiting</option>
+<option>Blocked</option>
+<option>Not applicable</option>
+<option>Passed</option>
+<option>Failed</option>
+<option>Needs Review</option>
+</select></div>
+<div class="table-scroll quality-table">
+<table>
+<thead>
+<tr>
+<th>Original checkpoint</th>
+<th>Execution</th>
+<th>Result</th>
+<th>What was verified / remaining scope</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody id="quality-checks"></tbody>
+</table>
+</div>
+</div>
+<div class="tab-panel" hidden="" id="tab-pages">
+<div class="panel-heading">
+<div>
+<h2>Page and module coverage</h2>
+<p id="coverage-summary">Discovered links, menus, cards and tabs appear here.</p>
+</div><input aria-label="Search page coverage" id="page-search" placeholder="Find a page or module…"/>
+</div>
+<p class="hint">“Checked” means the available safe checks ran. It does not prove that every business
                     workflow passed. Hidden/unlinked pages may need source routes or additional access.</p>
-                <div class="table-scroll coverage-table">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Page / module</th>
-                                <th>Opened through</th>
-                                <th>Status</th>
-                                <th>URL</th>
-                                <th>Checks</th>
-                                <th>Screen sizes</th>
-                                <th>Notes</th>
-                            </tr>
-                        </thead>
-                        <tbody id="pages">
-                            <tr>
-                                <td colspan="7" class="empty">No pages discovered yet.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div id="tab-api" class="tab-panel" hidden>
-                <h2>API requests made by opened pages</h2>
-                <p id="api-summary">Backend API calls appear here as they run.</p>
-                <p class="hint">Static JavaScript, CSS, images and asset JSON are excluded. A successful request does
+<div class="table-scroll coverage-table">
+<table>
+<thead>
+<tr>
+<th>Page / module</th>
+<th>Opened through</th>
+<th>Status</th>
+<th>URL</th>
+<th>Checks</th>
+<th>Screen sizes</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody id="pages">
+<tr>
+<td class="empty" colspan="7">No pages discovered yet.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="tab-panel" hidden="" id="tab-api">
+<h2>API requests made by opened pages</h2>
+<p id="api-summary">Backend API calls appear here as they run.</p>
+<p class="hint">Static JavaScript, CSS, images and asset JSON are excluded. A successful request does
                     not prove its business data is correct.</p>
-                <div class="table-scroll">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Method</th>
-                                <th>HTTP status</th>
-                                <th>Response time</th>
-                                <th>Endpoint</th>
-                                <th>Requested from</th>
-                                <th>Details / why not sent</th>
-                            </tr>
-                        </thead>
-                        <tbody id="api-calls">
-                            <tr>
-                                <td colspan="5" class="empty">No backend API calls observed yet.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div id="tab-tasks" class="tab-panel" hidden>
-                <h2>Data entry and workflow execution</h2>
-                <p id="regression-info"></p>
-                <section id="workflow-execution"></section>
-                <h2>Live check execution</h2>
-                <p id="task-summary">Actual checks appear here as they run.</p>
-                <p class="hint">Completed means this check ran. Its result can be Passed, Failed or Needs review.
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>HTTP status</th>
+<th>Response time</th>
+<th>Endpoint</th>
+<th>Requested from</th>
+<th>Details / why not sent</th>
+</tr>
+</thead>
+<tbody id="api-calls">
+<tr>
+<td class="empty" colspan="5">No backend API calls observed yet.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="tab-panel" hidden="" id="tab-tasks">
+<h2>Data entry and workflow execution</h2>
+<p id="regression-info"></p>
+<section id="workflow-execution"></section>
+<h2>Live check execution</h2>
+<p id="task-summary">Actual checks appear here as they run.</p>
+<p class="hint">Completed means this check ran. Its result can be Passed, Failed or Needs review.
                     Blocked/Skipped checks did not complete and include a reason.</p>
-                <div class="table-scroll">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Execution</th>
-                                <th>Result</th>
-                                <th>Actual check</th>
-                                <th>What happened</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tasks">
-                            <tr>
-                                <td colspan="4" class="empty">Start testing to see actual check execution.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <details class="requested-coverage">
-                    <summary id="document-coverage-summary">Document requirements — coverage and remaining work
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Execution</th>
+<th>Result</th>
+<th>Actual check</th>
+<th>What happened</th>
+</tr>
+</thead>
+<tbody id="tasks">
+<tr>
+<td class="empty" colspan="4">Start testing to see actual check execution.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<details class="requested-coverage">
+<summary id="document-coverage-summary">Document requirements — coverage and remaining work
                     </summary>
-                    <p class="hint">These are requested requirements, not executed test cases. Related evidence does not
+<p class="hint">These are requested requirements, not executed test cases. Related evidence does not
                         prove a whole document section is fulfilled.</p>
-                    <div class="table-scroll">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Requested section</th>
-                                    <th>Coverage evidence</th>
-                                    <th>Remaining work</th>
-                                </tr>
-                            </thead>
-                            <tbody id="document-requirements"></tbody>
-                        </table>
-                    </div>
-                </details>
-            </div>
-            <div id="tab-issues" class="tab-panel" hidden>
-                <div class="panel-heading">
-                    <h2>Confirmed functional errors</h2>
-                    <p id="issue-counts">0 unique issues</p>
-                </div>
-                <p class="hint">Only confirmed functional failures are shown in the PDF and this table. Cosmetic
-                    observations and incomplete checks remain in the internal testing results.</p>
-                <div class="table-scroll">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Sl. No.</th>
-                                <th>Error</th>
-                                <th>Route / Page</th>
-                                <th>Executed Test Case</th>
-                            </tr>
-                        </thead>
-                        <tbody id="issues">
-                            <tr>
-                                <td colspan="4" class="empty">No issues recorded yet.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div id="tab-tools" class="tab-panel" hidden>
-                <div class="panel-heading">
-                    <h2>Tool execution & coverage</h2><button id="approve-baseline">Approve captured screenshots as
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Requested section</th>
+<th>Coverage evidence</th>
+<th>Remaining work</th>
+</tr>
+</thead>
+<tbody id="document-requirements"></tbody>
+</table>
+</div>
+</details>
+</div>
+<div class="tab-panel" hidden="" id="tab-issues">
+<div class="panel-heading">
+<h2>Confirmed functional errors</h2>
+<p id="issue-counts">0 unique issues</p>
+</div>
+<p class="hint">This table is the original confirmed functional bug tracker. The PDF and Excel also include other failures and unresolved checks; see Detailed findings and Unchecked details above.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Sl. No.</th>
+<th>Error</th>
+<th>Route / Page</th>
+<th>Executed Test Case</th>
+</tr>
+</thead>
+<tbody id="issues">
+<tr>
+<td class="empty" colspan="4">No issues recorded yet.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="tab-panel" hidden="" id="tab-tools">
+<div class="panel-heading">
+<h2>Tool execution &amp; coverage</h2><button id="approve-baseline">Approve captured screenshots as
                         visual baseline</button>
-                </div>
-                <p class="hint">Approve only after reviewing the screenshots in the completed report. Approval is not a
+</div>
+<p class="hint">Approve only after reviewing the screenshots in the completed report. Approval is not a
                     pass for business functionality. Missing tools/prerequisites remain visible.</p>
-                <div class="table-scroll">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Tool</th>
-                                <th>Status</th>
-                                <th>Details / limitations</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tool-runs">
-                            <tr>
-                                <td colspan="3" class="empty">Tool execution will appear here.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <pre id="tab-logs" class="tab-panel" hidden>No activity yet.</pre>
-            <div id="tab-coverage" class="tab-panel coverage" hidden>
-                <h2>What gets tested</h2>
-                <p><b>Pages and modules:</b> same-site links, navigation buttons, nested menus, cards and tabs are
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Status</th>
+<th>Details / limitations</th>
+</tr>
+</thead>
+<tbody id="tool-runs">
+<tr>
+<td class="empty" colspan="3">Tool execution will appear here.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<pre class="tab-panel" hidden="" id="tab-logs">No activity yet.</pre>
+<div class="tab-panel coverage" hidden="" id="tab-coverage">
+<h2>What gets tested</h2>
+<p><b>Pages and modules:</b> same-site links, navigation buttons, nested menus, cards and tabs are
                     discovered. Each discovered module receives its page, field, API, accessibility and screen-size
                     checks before the next module is opened. Menu navigation reuses the current session; there is no
                     second reload pass for screen sizes.</p>
-                <p><b>Missing pages:</b> a detected 404 or custom page-not-found screen can be refreshed once per URL
+<p><b>Missing pages:</b> a detected 404 or custom page-not-found screen can be refreshed once per URL
                     for the entire scan, then the requested page/module is retried. If it is still missing, the issue is
                     reported and other queued pages continue. Original evidence is kept. Login/form submissions are
                     never resubmitted.</p>
-                <p><b>Page features:</b> page loading, menu/tab navigation, dropdown options, visible tables, bounded
+<p><b>Page features:</b> page loading, menu/tab navigation, dropdown options, visible tables, bounded
                     read-only search/filter/sort/pagination interactions, declared browser validation, image loading and
                     JavaScript errors. Ambiguous changes and unavailable controls do not count as functional passes.</p>
-                <p><b>API calls:</b> actual backend requests are recorded with response status and timing. JSON
+<p><b>API calls:</b> actual backend requests are recorded with response status and timing. JSON
                     formatting and available inline API specifications are checked. Unknown business rules are not
                     guessed.</p>
-                <p><b>Security and speed:</b> HTTPS, headers, session observations, grouped offline ZAP header
+<p><b>Security and speed:</b> HTTPS, headers, session observations, grouped offline ZAP header
                     observations, loading times, source patterns, dependencies and SQLite checks where available.</p>
-                <p><b>Additional tools:</b> Opengrep source rules, captured-JavaScript Retire/Gitleaks, current-page
+<p><b>Additional tools:</b> Opengrep source rules, captured-JavaScript Retire/Gitleaks, current-page
                     Lighthouse snapshot, and approved-baseline Pixelmatch run when available. Tools tab shows actual
                     execution and missing prerequisites. No tool installation alone counts as execution.</p>
-                <h3>Safe limits</h3>
-                <p>The scan follows discovered navigation up to 250 unique pages/states and 45 minutes. Infinite
+<h3>Safe limits</h3>
+<p>The scan follows discovered navigation up to 250 unique pages/states and 45 minutes. Infinite
                     calendars, duplicate states, external links and unsafe actions are excluded. Document-bound
                     Excel/CSV/PDF downloads, Excel imports, validation and other controls require isolated test
                     authorization and exact fixtures. Waiting or inaccessible items remain visible in page coverage.</p>
-                <p>Ordinary target-page POST data reads are classified using API names and request bodies. Known write
+<p>Ordinary target-page POST data reads are classified using API names and request bodies. Known write
                     operations and unknown requests are held back. This classification does not prove server-side
                     behavior. Sign in inside the testing browser for protected modules; it has a separate session from
                     other Chrome windows. Skipping login does not count those modules as passed.</p>
-                <p>Generated read-only API tests, bounded path discovery/exposure checks and a tiny read-load probe
+<p>Generated read-only API tests, bounded path discovery/exposure checks and a tiny read-load probe
                     require current isolated-environment authorization. Native mobile, active exploitation,
                     stress/capacity testing, Document-defined REST CRUD runs only against explicitly allowed isolated
                     test collections with unique test markers. Ambiguous business workflows and cross-role fixture
                     provisioning remain blocked. The optional AI summary may be unavailable; its suggestions need
                     review.</p>
-                <h3>Privacy and setup</h3>
-                <p>Testing runs locally. Optional cloud AI sends anonymized signals only with per-run consent. ZAP
+<h3>Privacy and setup</h3>
+<p>Testing runs locally. Optional cloud AI sends anonymized signals only with per-run consent. ZAP
                     receives sanitized same-origin response headers after browsing; it does not proxy application
                     traffic or inspect bodies/cookies. Dependency names/versions can be queried against OSV. Screenshots
                     mask inputs but can contain displayed personal/business data. Review exports before sharing. Run
                     tools setup once for scanner components (local models are optional); missing components are listed
                     as not tested.</p>
-            </div>
-        </section>
-        <footer><span id="saved">PDF report will be available after testing.</span>
-            <div id="reports"></div>
-            <div id="excel-downloads"></div>
-            <div id="ai-downloads"></div>
-        </footer>
-    </main>
-</body>
+</div>
+<p class="hint">Detailed execution, fixed quality checks, coverage and evidence from the real testing engine.</p></section><section aria-label="Execution reliability" class="glass panel legacy-panel">
+<h2>Execution reliability</h2>
+<div class="area-summary"><button id="agent-bugs" type="button">Application bugs: 0</button><button id="agent-failures" type="button">Agent execution failures: 0</button><button id="agent-other" type="button">Other failed checks: 0</button><button id="raw-failures" type="button">All raw
+                    failed checks: 0</button></div>
+<p class="hint" id="agent-diagnostics-summary">Target: at most 25 agent execution failures per comparable
+                run. Actual application bugs are never capped.</p>
+<div class="hint" id="agent-causes"></div>
+<button class="secondary" data-status="Needs Review">Needs review: <span id="review">0</span></button></section><footer class="glass panel legacy-downloads"><span id="saved">PDF report will be available after testing.</span>
+<div id="pdf-downloads"></div>
+<div id="excel-downloads"></div>
+<div id="ai-downloads"></div>
+</footer></section>
+<section class="view" id="history">
+<div class="heading">
+<div>
+<h1>Test <span>history</span></h1>
+<p>Review saved testing runs on this computer.</p>
+</div><button class="primary" data-go="dashboard">New test</button>
+</div>
+<div class="glass panel">
+<div class="tablewrap" id="historyTable"></div>
+<button class="secondary" id="restore-saved">Load last saved report</button></div>
+</section>
+<section class="view" id="settings">
+<div class="heading">
+<div>
+<h1>Settings</h1>
+<p>Configure your testing experience.</p>
+</div>
+</div>
+<div class="glass panel">
+<h2>Execution preferences</h2>
+<div class="settingsline">
+<div>
+<h3>Night theme</h3>
+<p>Switch between smoky dark glass and pearl white glass.</p>
+</div><input checked="" id="prefTheme" type="checkbox"/>
+</div>
+<div class="settingsline">
+<div>
+<h3>Show live preview</h3>
+<p>Display actual browser activity and testing progress.</p>
+</div><input checked="" id="prefPreview" type="checkbox"/>
+</div>
+<div class="settingsline">
+<div>
+<h3>Guided login step</h3>
+<p>The agent detects sign-in and requests credentials or manual intervention only when needed.</p>
+</div><span class="pill">Automatic</span>
+</div>
+<div class="settingsline">
+<div>
+<h3>Safe mode</h3>
+<p>Observation by default. Active operations require explicit authorization and a declared test environment.</p>
+</div><span class="pill">Always on</span>
+</div>
+<details class="project-options" id="ai-settings">
+<summary>Cloud AI configuration</summary>
+<p class="hint">No source, screenshots, credentials, raw logs or URLs are sent. AI cannot change test
+                    verdicts. Configure your own free-plan keys in the local .env file; no model download is required.
+                </p>
+<div aria-live="polite" id="ai-status">Checking AI configuration…</div><button id="refresh-ai" type="button">Refresh AI configuration</button>
+<p class="hint">Use only unbilled accounts; free quotas and eligibility vary. See AI_SETUP.md.</p>
+</details><p class="hint">Stage 2 uses the existing advisory-only AI integration. Autonomous reasoning and execution are Stage 3–4.</p></div>
+</section>
+<div class="footer"><span>AuditPilot · AI testing workspace</span><span>Live execution · Local reports</span></div>
+</main>
+</div>
+<div class="modalback hidden" id="modalback">
+<div aria-labelledby="auth-title" aria-modal="true" class="modal" role="dialog"><section class="guided-auth" hidden="" id="auth">
+<h2 id="auth-title">Sign-in needed</h2>
+<p id="auth-message">Complete the current sign-in step.</p>
+<p hidden="" id="auth-error" role="alert"></p>
+<div class="login-row" id="identity-row"><label for="identity" id="identity-label">Username /
+                    phone</label><input aria-label="Username or phone" autocomplete="off" id="identity"/><button id="send-identity" type="button">Continue</button></div>
+<div class="login-row" hidden="" id="code-row"><label for="secret" id="code-label">Code</label><input aria-label="Sign-in value" autocomplete="off" id="secret" type="password"/><button class="primary" id="send-secret" type="button">Sign in</button></div>
+<div class="login-row"><button id="show-browser">View testing flow</button><button id="continue">Continue
+                    after browser login</button><button id="skip-login">Skip this login</button></div><small>Phone
+                login: request OTP first, then enter the received code. Password login: enter username and password
+                before signing in. Values are cleared after submission and excluded from reports.</small>
+</section><div class="modalactions"><button class="secondary" id="modalCancel" type="button">Hide login input</button></div></div>
+</div>
+<div class="modalback hidden" id="textModal">
+<div aria-labelledby="textTitle" aria-modal="true" class="modal text-modal" role="dialog">
+<h2 id="textTitle">Copy Text</h2>
+<p>Paste copied requirements or enter additional testing instructions. Text remains in this session.</p><textarea aria-label="Copied testing instructions" id="textInput" placeholder="Paste your test requirements here..." rows="9"></textarea>
+<div class="modalactions"><button class="secondary" id="clipboardPaste"><span data-icon="copy"></span> Paste
+          clipboard</button><button class="secondary" id="cancelText">Cancel</button><button class="primary" id="saveText">Use text</button></div>
+</div>
+</div>
+<div class="toast" hidden="" id="toast" role="status"></div>
+<dialog class="modal" id="recordDialog">
+<h2 id="recordTitle">Review notes</h2>
+<div class="edit-fields" id="recordFields"><p class="hint">Add a local review note. Actual test results and evidence remain unchanged.</p><textarea aria-label="Review note" id="reviewNote" rows="5"></textarea></div>
+<div class="modalactions"><button class="secondary" id="recordClose">Close</button><button class="primary" id="recordSave">Save changes</button></div>
+</dialog>
 
+</body>
 </html>

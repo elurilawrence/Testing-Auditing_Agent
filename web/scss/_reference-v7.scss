@@ -1,0 +1,117 @@
+
+    /* V7: reference pill controls and directional mauve glass selection */
+    @media screen {
+      html[data-theme=dark] {
+        --ref-pill: #0e0c0f;
+        --ref-selected: linear-gradient(100deg, #a7899e 0%, #765b70 25%, #352631 60%, #100d10 100%);
+        --ref-card: linear-gradient(105deg, #70576a 0%, #3d2e39 30%, #171217 70%, #100d10 100%);
+        --ref-edge: #ffffff12;
+        --ref-ink: #f5edf3
+      }
+
+      html[data-theme=light] {
+        --ref-pill: #eee7ec;
+        --ref-selected: linear-gradient(100deg, #bfa1b6, #e2d3de 55%, #f6f1f4);
+        --ref-card: linear-gradient(105deg, #dbc5d5, #f6f0f4 75%);
+        --ref-edge: #a5839b30;
+        --ref-ink: #342630
+      }
+
+      html[data-theme] :is(.primary, .secondary, .theme-btn, .iconbtn) {
+        border-radius: 999px;
+        background: var(--ref-pill);
+        color: var(--ref-ink);
+        border: 1px solid var(--ref-edge);
+        box-shadow: none;
+        transition: background .22s, transform .18s, filter .18s;
+      }
+
+      html[data-theme] .primary,
+      html[data-theme] :is(.secondary, .theme-btn, .iconbtn).active,
+      html[data-theme] button[aria-pressed=true] {
+        background: var(--ref-selected);
+        color: var(--ref-ink);
+        border-color: transparent;
+        box-shadow: none;
+      }
+
+      html[data-theme] :is(.primary, .secondary, .theme-btn, .iconbtn):hover:not(:disabled) {
+        background: var(--ref-selected);
+        filter: brightness(1.08);
+        transform: translateY(-1px)
+      }
+
+      html[data-theme] :is(.primary, .secondary, .theme-btn, .iconbtn):active:not(:disabled) {
+        transform: scale(.97)
+      }
+
+      html[data-theme] .nav.active {
+        background: var(--ref-selected);
+        border-color: transparent;
+        box-shadow: none;
+        color: var(--ref-ink)
+      }
+
+      html[data-theme] .nav.active:after {
+        display: none
+      }
+
+      html[data-theme] .nav:hover:not(.active) {
+        background: var(--ref-pill)
+      }
+
+      html[data-theme] .module-choice {
+        background: var(--ref-pill);
+        border: 1px solid var(--ref-edge);
+        border-radius: 15px;
+        box-shadow: none;
+        opacity: 1;
+        transition: background .25s, transform .2s, border-color .2s;
+      }
+
+      html[data-theme] .module-choice:has(input:checked) {
+        background: var(--ref-card);
+        border-color: var(--ref-edge);
+        box-shadow: none;
+      }
+
+      html[data-theme] .module-choice:hover {
+        border-color: #a5839b77;
+      }
+
+      html[data-theme] .module-choice .tileicon {
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        color: var(--ref-ink)
+      }
+
+      html[data-theme] .module-choice input:checked {
+        box-shadow: none;
+      }
+
+      html[data-theme=dark] .stat {
+        background: radial-gradient(ellipse at 20% 5%, #a7899e32, transparent 75%), linear-gradient(105deg, #302630, #100d10 80%);
+      }
+
+      html[data-theme=dark] .step {
+        background: #100d10;
+        border-color: #ffffff12;
+      }
+
+      html[data-theme=dark] .step:is(.active, .done, .running) {
+        background: var(--ref-card);
+        border-color: var(--ref-edge);
+      }
+
+      html[data-theme] .row-actions button {
+        border-radius: 999px;
+      }
+    }
+
+    @media(prefers-reduced-motion:reduce) {
+      html[data-theme] :is(.primary, .secondary, .theme-btn, .iconbtn, .module-choice) {
+        transition: none !important;
+      }
+    }
+  

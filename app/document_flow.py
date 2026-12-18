@@ -49,7 +49,8 @@ def analyze_document(path,text,cases):
 
 def public_plan(plan):
     """No request values (possibly credentials) are written to disk or sent to the UI."""
-    return redact({**plan,'functional':[{'name':r.get('name','Functional workflow'),'page':r.get('page',''),'kind':r.get('kind',''),'status':'Waiting'} for r in plan.get('functional',[])],'ui_crud':[{'name':r.get('name','UI CRUD'),'page':r.get('page',''),'collection':r.get('collection',''),'status':'Waiting'} for r in plan.get('ui_crud',[])],'crud':[{'name':str(r.get('name','CRUD workflow')),'collection':str(r.get('collection','')),
+    from single_pass import case_key
+    return redact({**plan,'functional':[{'id':r.get('id',''),'key':case_key('functional',r),'name':r.get('name','Functional workflow'),'page':r.get('page',''),'kind':r.get('kind',''),'status':'Waiting'} for r in plan.get('functional',[])],'ui_crud':[{'id':r.get('id',''),'key':case_key('ui_crud',r),'name':r.get('name','UI CRUD'),'page':r.get('page',''),'collection':r.get('collection',''),'status':'Waiting'} for r in plan.get('ui_crud',[])],'crud':[{'id':r.get('id',''),'key':case_key('crud',r),'name':str(r.get('name','CRUD workflow')),'collection':str(r.get('collection','')),
         'status':'Waiting','reason':'Requires declared disposable collection and explicit request fixtures.'} for r in plan['crud']]})
 
 class DocumentFlow:
@@ -166,7 +167,8 @@ class DocumentFlow:
         if re.search(r'(?i)auth|login|otp|payment|razorpay|transfer|user|account|role|permission',path):raise ValueError('Identity, payment and permission collections cannot be mutated by document CRUD.')
         return path
     async def crud(self,item):
-        row={'id':'DOC-CRUD-'+str(len(self.inventory)+1),'kind':'crud','name':str(item.get('name','CRUD workflow'))[:120],'status':'Waiting','operations':[]};self.inventory.append(row)
+        from single_pass import case_key
+        row={'id':'DOC-CRUD-'+str(len(self.inventory)+1),'kind':'crud','plan_key':case_key('crud',item),'collection':str(item.get('collection','')),'name':str(item.get('name','CRUD workflow'))[:120],'status':'Waiting','operations':[]};self.inventory.append(row)
         from casebook import Case
         self.case=Case(self.run,row['name'],self.audit.root,module=row['name'],inputs={},template='rest-crud|'+str(item.get('collection','')),preconditions=['Owner-declared disposable resource and explicit fixture'])
         owned=None;collection=None;cleaned=False;delete_attempted=False;hard=item.get('delete_mode','soft')=='hard'

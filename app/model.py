@@ -94,7 +94,22 @@ class Run:
         self.tool_versions={}; self.resources=[]
         self.tool_runs={};self.active_policy={};self.generated_api={};self.load_probe={};self.lighthouse={};self.visual_snapshots=[];self.consolidated_findings=[]
         self.quality=None;self.quality_results=[]
-        self.state='Running'; self._lock=threading.RLock();self.browser_focus=threading.Event()
+        self.state='Running'; self._lock=threading.RLock();self.browser_focus=threading.Event();self.pause=threading.Event();self.paused=False
+    async def wait_if_paused(self):
+        import asyncio,time
+        if not self.pause.is_set():return 0
+        started=time.monotonic();self.paused=True
+        self.event('pause_status',paused=True,message='Paused at a safe page boundary.')
+        self.progress('Paused','Testing paused between pages. Resume or stop to save partial results.',None)
+        try:
+            while self.pause.is_set() and not self.cancel.is_set():
+                if time.monotonic()-started>=900:
+                    self.cancel.set();self.progress('Paused','Pause limit reached. Saving partial results.',None);break
+                await asyncio.sleep(.2)
+        finally:
+            self.paused=False;self.pause.clear();self.event('pause_status',paused=False,message='Testing continuing or stopping.')
+        return time.monotonic()-started
+
     def event(self, kind, **fields):
         self.emit({'type':kind,**redact(fields)})
     def progress(self, phase, message, percent=None):

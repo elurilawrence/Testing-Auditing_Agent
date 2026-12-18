@@ -1,0 +1,8 @@
+..................................                                       [100%]
+34 passed, 2 deselected in 27.69s
+
+Controlled Chromium fixture:
+startup errors []
+requests [[None, 'undefined'], ['/api/ai/status', 'undefined'], ['/api/state', 'undefined'], ['/api/state', 'undefined'], ['/api/upload', 'object'], ['/api/start', 'string'], ['/api/state', 'undefined'], ['/api/state', 'undefined']]
+mobile width 390
+PASS: pipeline area counts, persistent phase history, no misleading percentage, current phase, dark/light, notes, start, view testing flow, pause, OTP, real-state rendering, report detail, Excel endpoint, mobile width

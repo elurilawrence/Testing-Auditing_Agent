@@ -45,7 +45,7 @@ def build_bounded(folder,timeout=REPORT_TIMEOUT):
     # A valid published PDF must not be hidden by optional diagnostics failures.
     try:
         from model import atomic_json
-        atomic_json(folder/'report-status.json',{'renderer':'streaming-standard-library','layout_version':3,
+        atomic_json(folder/'report-status.json',{'renderer':'streaming-standard-library','layout_version':4,
             'read_seconds':round(read_seconds,4),'total_seconds':round(time.monotonic()-started,4),
             'source_checks':len(result['checks']),'pdf_bytes':path.stat().st_size,'status':'Ready'})
     except OSError:pass
@@ -73,7 +73,41 @@ def read_results(folder):
     except OSError:pass
     if not saved and not rows:raise ValueError('No readable saved results or check journal found.')
     if not saved:result.update(application='Recovered assessment',state='Recovered - partial coverage')
-    result['checks']=list(rows.values());return result
+    result['checks']=list(rows.values())
+    from report_coverage import counts
+    result['summary']=counts(result)
+    # Recover persisted coverage inventories even when a worker exits before the final snapshot.
+    discovery=result.setdefault('discovery',{})
+    for filename,key,typ in [('executed-cases.json','executed_cases',list),('single-pass.json','single_pass',dict),('document-execution.json','document_execution',list),('document-plan.json','document_plan',dict)]:
+        try:
+            value=json.loads((folder/filename).read_text(encoding='utf-8'))
+            if isinstance(value,typ):discovery[key]=value
+        except (OSError,ValueError):pass
+    try:
+        plan=json.loads((folder/'scenario-plan.json').read_text(encoding='utf-8'))
+        if isinstance(plan,dict):result['scenario_inventory']=plan
+    except (OSError,ValueError):pass
+    if not result.get('coverage'):
+        try:result['coverage']=json.loads((folder/'execution-checkpoint.json').read_text(encoding='utf-8')).get('coverage',{})
+        except (OSError,ValueError,AttributeError):pass
+    quality={r.get('id'):r for r in result.get('quality_checks',[])}
+    if not quality:
+        try:quality={r.get('id'):r for r in json.loads((folder/'quality-initial.json').read_text(encoding='utf-8'))}
+        except (OSError,ValueError):pass
+    try:
+        for line in (folder/'quality-journal.jsonl').read_text(encoding='utf-8').splitlines():
+            try:
+                row=json.loads(line)
+                if isinstance(row,dict) and row.get('id'):quality[row['id']]=row
+            except ValueError:continue
+    except OSError:pass
+    result['quality_checks']=list(quality.values())
+    try:marker=json.loads((folder/'worker-interrupted.json').read_text(encoding='utf-8'))
+    except (OSError,ValueError):marker=None
+    if marker:
+        from execution_recovery import mark_partial
+        mark_partial(result,marker.get('reason','Worker interrupted.'))
+    return result
 
 def latest_run():
     from model import data_root

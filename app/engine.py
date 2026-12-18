@@ -37,7 +37,12 @@ class Engine:
                 self.run.performance.sample(sample['client_rss_mb'],sample['engine_cpu_percent'])
                 if len(self.run.resources)>1000:self.run.resources=self.run.resources[-1000:]
         except ImportError:logging.getLogger(__name__).debug("Resource monitor unavailable")
+    def heartbeat(self):
+        while not self.finished.wait(5):
+            self.run.event('heartbeat',time=now(),paused=self.run.paused)
+
     def execute(self):
+        threading.Thread(target=self.heartbeat,daemon=True).start()
         try:
             return self._execute()
         finally:
@@ -60,7 +65,7 @@ class Engine:
             brief_text=decode_document(brief_path);brief={'name':brief_path.name,'sections':outline(brief_text)}
             run.event('document',document=brief)
             from reference_cases import extract_cases
-            run.discovery['reference_cases']=extract_cases(brief_path)
+            run.discovery['reference_cases']=extract_cases(brief_path) if not run.config.get('brief_sources') else [case for source in run.config['brief_sources'] for case in extract_cases(Path(source))]
             run.discovery['testing_document']=brief
             atomic_json(run.path/'reference-cases.json',run.discovery['reference_cases'])
             from document_flow import analyze_document,public_plan
@@ -124,6 +129,9 @@ class Engine:
             run.add('Execution','Engine','Run completion','Available scan stages complete',f'{type(e).__name__}: {str(e)[:500]}','Blocked')
         finally:
             run.finished=now()
+            from execution_recovery import finalize_cases
+            try:finalize_cases(run)
+            except OSError:logging.getLogger(__name__).warning("Could not finalize case journal; attempting report recovery.")
             reporting_started=time.perf_counter()
             try:
                 from regression import compare
@@ -155,12 +163,13 @@ class Engine:
             with ThreadPoolExecutor(max_workers=1,thread_name_prefix='audit-report') as pool:
                 try:
                     if width(run,'reports',2)>1:
-                        snapshot=run.result()
+                        from report_task import read_results
+                        snapshot=read_results(run.path)
                         pending=pool.submit(workbook_outputs,snapshot,run.path)
                 except Exception as exc:
                     logging.getLogger(__name__).warning('Using sequential reporting (%s)',type(exc).__name__)
                 try:
-                    run.progress('Reporting','Generating the failed-only PDF report.',97)
+                    run.progress('Reporting','Generating the findings and coverage PDF report.',97)
                     with run.performance.measure('pdf'):
                         report=build_bounded(run.path)
                     files.append(str(report))
@@ -170,7 +179,8 @@ class Engine:
                     run.add('Reporting','Report','Report generation','PDF report is generated',report_error,'Blocked')
                     run.event('report_failed',message=report_error)
                 try:
-                    outputs,elapsed=pending.result() if pending else workbook_outputs(snapshot or run.result(),run.path)
+                    if snapshot is None:snapshot=__import__('report_task').read_results(run.path)
+                    outputs,elapsed=pending.result() if pending else workbook_outputs(snapshot,run.path)
                     files.extend(outputs)
                     run.performance.stages['excel']=elapsed
                 except Exception as e:
@@ -202,7 +212,15 @@ class Engine:
                 files.append(str(run.path/'performance.json'))
             except Exception as exc:
                 logging.getLogger(__name__).warning("Performance export unavailable (%s)",type(exc).__name__)
-            try:run.save()
+            try:
+                run.save()
+                # Late reporting failures are real outcomes. Refresh both exports if checks changed.
+                if snapshot is not None and snapshot.get('checks') != run.result().get('checks'):
+                    from report_task import read_results
+                    from excel_report import generate
+                    final=read_results(run.path)
+                    generate(final,run.path)
+                    build_bounded(run.path)
             except Exception as e:
                 if not report_error and not files:report_error=str(e)[:400]
             try:
@@ -230,7 +248,9 @@ def worker():
         for line in sys.stdin:
             try:
                 cmd=json.loads(line)
-                if cmd.get('action')=='cancel':engine.run.cancel.set()
+                if cmd.get('action')=='cancel':engine.run.cancel.set();engine.run.pause.clear()
+                elif cmd.get('action')=='pause':engine.run.pause.set()
+                elif cmd.get('action')=='resume':engine.run.pause.clear()
                 elif cmd.get('action')=='show_browser':engine.run.browser_focus.set()
                 else:commands.put(cmd)
             except (ValueError,TypeError):pass

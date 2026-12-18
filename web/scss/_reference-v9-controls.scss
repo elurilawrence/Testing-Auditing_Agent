@@ -1,0 +1,112 @@
+
+    html[data-theme=dark] {
+      --pill-active: linear-gradient(100deg, #94788c 0%, #584450 30%, #211820 70%, #100d10 100%);
+      --card-active: linear-gradient(100deg, #574450 0%, #30252e 32%, #171217 76%, #100d10 100%);
+      --card-rest: #100d10
+    }
+
+    html[data-theme] .module-choice,
+    html[data-theme] .module-choice:has(input:not(:checked)),
+    html[data-theme] .module-choice:has(input:checked) {
+      border: 1px solid transparent;
+      border-radius: 12px;
+      min-height: 52px;
+      box-shadow: none;
+      padding: 10px 12px;
+      gap: 9px;
+      transition: transform .18s ease, background .2s ease !important
+    }
+
+    html[data-theme] .module-choice:hover {
+      border-color: transparent;
+      filter: brightness(1.1)
+    }
+
+    html[data-theme] .module-choice .tileicon {
+      width: 22px;
+      height: 22px;
+      border-radius: 0
+    }
+
+    html[data-theme] .module-choice b {
+      font-weight: 600;
+      padding-right: 18px
+    }
+
+    html[data-theme] .module-choice input[type=checkbox] {
+      width: 14px;
+      height: 14px;
+      top: 50%;
+      right: 11px;
+      transform: translateY(-50%);
+      border: 1px solid #a5839b;
+      box-shadow: none
+    }
+
+    html[data-theme] .module-choice input[type=checkbox]::before {
+      width: 7px;
+      height: 7px
+    }
+
+    html[data-theme] button:is(.primary, .secondary, .theme-btn, .iconbtn) {
+      box-shadow: none;
+      border: 1px solid transparent;
+      transition: transform .18s ease, background .2s ease !important
+    }
+
+    html[data-theme] button:is(.secondary, .iconbtn, .theme-btn):hover:not(:disabled) {
+      background: var(--pill-rest);
+      filter: brightness(1.18)
+    }
+
+    html[data-theme] button.theme-btn,
+    html[data-theme] button.theme-btn[aria-pressed=true] {
+      background: var(--pill-rest);
+      height: 38px;
+      padding: 0 12px;
+      gap: 8px
+    }
+
+    html[data-theme] button.iconbtn {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      background: var(--pill-rest);
+      padding: 0
+    }
+
+    html[data-theme] .theme-switch {
+      box-shadow: none;
+      background: #594653;
+      border: 0
+    }
+
+    html[data-theme] .theme-switch i {
+      box-shadow: none
+    }
+
+    html[data-theme] .module-choice:focus-within {
+      outline: 1px solid #a5839b;
+      outline-offset: 2px
+    }
+
+    @media(max-width:600px) {
+      html[data-theme] button.iconbtn {
+        width: 33px;
+        height: 33px
+      }
+
+      html[data-theme] button.theme-btn {
+        height: 33px;
+        padding: 0 8px
+      }
+    }
+
+    @media(prefers-reduced-motion:reduce) {
+
+      html[data-theme] .module-choice,
+      html[data-theme] button:is(.primary, .secondary, .theme-btn, .iconbtn) {
+        transition: none !important
+      }
+    }
+  

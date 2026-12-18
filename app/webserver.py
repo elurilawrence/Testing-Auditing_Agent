@@ -15,7 +15,7 @@ class Worker:
         self.state=self.idle_state()
     @staticmethod
     def idle_state():
-        return {'running':False,'phase':'Ready to test','message':'Enter a URL or source folder to begin.','percent':0,'checks':[],'logs':[],'auth':False,'summary':{},'files':[],'error':'','coverage':{},'api_results':[],'network_blocks':[],'browser_status':{'status':'Not started','message':'Start a new test to open Testing Chrome.'}}
+        return {'running':False,'phase':'Ready to test','message':'Enter a URL or source folder to begin.','percent':0,'checks':[],'logs':[],'phase_activity':{},'auth':False,'summary':{},'files':[],'error':'','coverage':{},'api_results':[],'network_blocks':[],'browser_status':{'status':'Not started','message':'Start a new test to open Testing Chrome.'}}
 
     def reset_dashboard(self):
         """Clear the idle dashboard, never the saved runs or an active worker."""
@@ -48,6 +48,9 @@ class Worker:
             from advanced import consolidate
             data['consolidated_findings']=consolidate(data.get('checks',[]))
             data['areas']=sorted({c['display_category'] for c in data['checks']})
+            from report_coverage import gaps,counts
+            data['summary']=counts(data)
+            data['coverage_gaps']=gaps(data,running=bool(data.get('running'))) if data.get('run_id') or data.get('running') or data.get('checks') else []
             return data
     def report_folder(self,run_id=''):
         run_id=str(run_id or '')
@@ -77,7 +80,7 @@ class Worker:
         return {'ready':ready,'recoverable':recoverable,'run_id':folder.name,
                 'url':'/api/report?run='+urllib.parse.quote(folder.name),'filename':'AuditPilot_Report.pdf'}
 
-    def restore_latest(self):
+    def restore_latest(self,run_id=''):
         """Discover only this app's saved run root, without launching a test worker."""
         from model import data_root
         from report_task import read_results,report_is_current,valid_pdf
@@ -88,6 +91,7 @@ class Worker:
             except OSError:
                 self.state.update(message='Saved reports could not be read. Check the AuditPilot data folder permissions.');return False
             for item in candidates:
+                if run_id and item.name!=run_id:continue
                 folder=item.resolve()
                 if folder.parent!=root or not folder.is_dir():continue
                 ready=report_is_current(folder/'AuditPilot_Report.pdf')
@@ -97,16 +101,32 @@ class Worker:
                     result={'checks':[],'application':'Saved assessment'}
                 checks=result.get('checks',[])
                 discovery=result.get('discovery',{})
-                self.state.update(executed_cases=discovery.get('executed_cases',[]),data_activity=discovery.get('data_activity',[]),regression=discovery.get('regression',{}))
+                self.state.update(document=discovery.get('testing_document',{}),discovery=discovery,scenario_inventory=result.get('scenario_inventory',{}),single_pass_cases=discovery.get('single_pass',{}).get('document_cases',[]),document_execution=discovery.get('document_execution',[]),executed_cases=discovery.get('executed_cases',[]),data_activity=discovery.get('data_activity',[]),regression=discovery.get('regression',{}))
                 self.folder=folder;self.report_folders[folder.name]=folder
                 self.state.update(run_id=folder.name,running=False,auth=False,auth_pending=False,checks=checks,
                     summary={status:sum(c.get('status')==status for c in checks) for status in ('Passed','Failed','Needs Review','Blocked','Skipped')},
-                    phase='Saved assessment restored',message='Saved assessment '+folder.name+'. Download its report without retesting.',
+                    application=result.get('application','Saved assessment'),quality_checks=result.get('quality_checks') or __import__('quality').initial_rows(),logs=result.get('logs',[]),phase_activity={str(entry.get('phase','Testing')):entry for entry in result.get('logs',[])},network_blocks=result.get('network_blocks',[]),phase='Saved assessment restored',message='Saved assessment '+folder.name+'. Download its report without retesting.',
                     percent=100,files=['AuditPilot_Report.pdf'] if ready else [],error='',restored=True,
                     coverage=result.get('coverage',{}),api_results=result.get('api_results',[]),tool_runs=result.get('tool_runs',{}),
                     browser_status={'status':'Not running','message':'Saved assessment restored; no browser or tests were started.'})
                 return True
         return False
+
+    def history(self):
+        from model import data_root
+        from report_task import read_results,report_is_current
+        root=(data_root()/'runs').resolve();rows=[]
+        with self.lock:
+            active=self.folder.name if self.folder and self.state.get('running') else ''
+        if not root.is_dir():return rows
+        for item in sorted(root.iterdir(),key=lambda p:p.name,reverse=True)[:100]:
+            folder=item.resolve()
+            if folder.parent!=root or not folder.is_dir() or folder.name==active:continue
+            try:
+                result=read_results(folder)
+                rows.append(redact({'run_id':folder.name,'application':result.get('application','Saved assessment'),'started':result.get('started',''),'finished':result.get('finished',''),'state':result.get('state','Saved results'),'summary':{status:sum(c.get('status')==status for c in result.get('checks',[])) for status in ('Passed','Failed','Needs Review','Blocked','Skipped')},'pdf_ready':report_is_current(folder/'AuditPilot_Report.pdf')}))
+            except (OSError,ValueError,TypeError):continue
+        return rows
 
     def prepare_report(self,run_id=''):
         from report_task import report_is_current,build_bounded
@@ -137,16 +157,43 @@ class Worker:
                 validate_url(url)
             if source and not Path(source).is_dir():raise ValueError('Source folder was not found on this computer. Enter its full local path.')
             self.folder=None;self.api_index={};self.errors_done.clear()
-            self.state={'running':True,'phase':'Starting','message':'Starting automatic checks','percent':0,'checks':[],'logs':[],'auth':False,'summary':{},'files':[],'error':'','coverage':{},'api_results':[],'network_blocks':[],'browser_status':{'status':'Waiting' if url else 'Not requested','message':'Preparing a visible, separate Testing Chrome session.' if url else 'No URL supplied: source-only analysis does not open a browser.'},'worker_errors':[]}
+            self._last_progress=self._last_heartbeat=self._started=time.monotonic();self._cancel_at=None;self._watchdog_reason='';self._finished_event=False
+            self.state={'running':True,'phase':'Starting','message':'Starting automatic checks','percent':0,'application':__import__('model').safe_url(url) if url else Path(source).name,'checks':[],'logs':[],'phase_activity':{},'auth':False,'summary':{},'files':[],'error':'','coverage':{},'api_results':[],'network_blocks':[],'browser_status':{'status':'Waiting' if url else 'Not requested','message':'Preparing a visible, separate Testing Chrome session.' if url else 'No URL supplied: source-only analysis does not open a browser.'},'worker_errors':[]}
             try:
                 self.proc=subprocess.Popen([sys.executable,'-u',str(ROOT/'app'/'engine.py')],cwd=str(ROOT),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
                 proc=self.proc
-                proc.stdin.write(json.dumps({'url':url,'source':source,'brief_path':config.get('brief_path',''),'archive_gaps':config.get('archive_gaps',[]),'allow_active':config.get('allow_active',False),'include_ai_suggestions':config.get('include_ai_suggestions',False),'full_audit':config.get('full_audit',False),'show_browser':bool(url)})+'\n');proc.stdin.flush()
+                proc.stdin.write(json.dumps({'url':url,'source':source,'brief_path':config.get('brief_path',''),'brief_sources':config.get('brief_sources',[]),'archive_gaps':config.get('archive_gaps',[]),'allow_active':config.get('allow_active',False),'include_ai_suggestions':config.get('include_ai_suggestions',False),'full_audit':config.get('full_audit',False),'show_browser':bool(url)})+'\n');proc.stdin.flush()
                 threading.Thread(target=self.read_errors,args=(proc,),daemon=True).start()
                 threading.Thread(target=self.read,args=(proc,),daemon=True).start()
+                threading.Thread(target=self.watchdog,args=(proc,),daemon=True).start()
             except Exception:
                 self.state.update(running=False,error='Could not launch the Python testing worker. Check the virtual environment.')
                 raise
+    def watchdog(self,proc):
+        """Independent of worker event loop, including native/browser/report deadlocks."""
+        from execution_recovery import terminate_worker
+        while proc.poll() is None:
+            time.sleep(1)
+            with self.lock:
+                if self.proc is not proc:return
+                current=time.monotonic()
+                phase=self.state.get('phase','')
+                waiting=self.state.get('auth') or self.state.get('paused')
+                reporting=phase in ('Reporting','Report ready','Report generation failed') or self._finished_event
+                idle_limit=1050 if waiting else 900 if reporting else 420
+                reason=''
+                if current-self._started>=7200:reason='Maximum worker runtime (2 hours) exceeded.'
+                elif current-self._last_heartbeat>=90:reason='Testing worker heartbeat was lost.'
+                elif current-self._last_progress>=idle_limit:reason='Testing worker made no execution progress within its deadline ('+phase+').'
+                if self._cancel_at is not None and current-self._cancel_at> (300 if reporting else 45):
+                    reason=self._watchdog_reason or 'Stop request exceeded its graceful shutdown deadline.'
+                if not reason:continue
+                self._watchdog_reason=reason
+                self.state.update(message=reason+' Recovering saved results.',error=reason)
+            # Do not wait while holding the dashboard lock. Only descendants of this worker are stopped.
+            terminate_worker(proc)
+            return
+
     def read_errors(self,proc):
         try:
             for line in proc.stderr:
@@ -163,11 +210,18 @@ class Worker:
             except (ValueError,TypeError):continue
             with self.lock:
                 kind=event.get('type')
-                if kind=='started':self.folder=Path(event['folder']).resolve();self.state['run_id']=event.get('run_id')
+                if kind=='heartbeat':
+                    self._last_heartbeat=time.monotonic();self.state['heartbeat']=event.get('time');continue
+                if kind in ('started','progress','check','check_updated','case_updated','workflow_progress','browser_status','report_ready','report_failed','finished','pause_status'):
+                    self._last_progress=time.monotonic()
+                if kind=='pause_status':self.state.update(paused=event.get('paused',False),pause_requested=event.get('paused',False),message=event.get('message',''))
+                elif kind=='started':self.folder=Path(event['folder']).resolve();self.state['run_id']=event.get('run_id')
                 elif kind=='progress':
                     self.state.update(phase=event['phase'],message=event['message'])
                     if event.get('percent') is not None:self.state['percent']=max(self.state['percent'],int(event['percent']))
-                    self.state['logs'].append({k:event[k] for k in ('time','phase','message')});self.state['logs']=self.state['logs'][-250:]
+                    entry={k:event[k] for k in ('time','phase','message')}
+                    self.state['logs'].append(entry);self.state['logs']=self.state['logs'][-250:]
+                    self.state.setdefault('phase_activity',{})[entry['phase']]=entry
                 elif kind=='check':
                     self.state['checks'].append(event['check'])
                     self.state['summary']={status:sum(c['status']==status for c in self.state['checks']) for status in ('Passed','Failed','Needs Review','Blocked','Skipped')}
@@ -201,6 +255,7 @@ class Worker:
                 elif kind=='document':self.state['document']=event.get('document',{})
                 elif kind=='document_tasks':self.state['document_tasks']=event.get('tasks',[])
                 elif kind=='document_execution':self.state['document_execution']=event.get('cases',[])
+                elif kind=='single_pass_cases':self.state['single_pass_cases']=event.get('cases',[])
                 elif kind=='auth':self.state.update(auth=True,auth_message=event.get('message','Complete login in the browser.'),auth_details={k:v for k,v in event.items() if k!='type'},auth_pending=bool(event.get('busy')))
                 elif kind=='auth_done':self.state.update(auth=False,auth_details={},auth_pending=False)
                 elif kind=='report_ready':
@@ -211,6 +266,7 @@ class Worker:
                 elif kind=='report_failed':
                     self.state.update(phase='Report generation failed',message='Testing results are saved. Recover the PDF without retesting.',error=event.get('message','PDF could not be generated.'))
                 elif kind=='finished':
+                    self._finished_event=True
                     if self.state.get('browser_status',{}).get('status') in ('Waiting','Preparing','Opening'):
                         self.state['browser_status']={'status':'Not started','message':'Browser stage never opened. Inspect the blocked execution/startup checks; source-only checks are listed separately.'}
                     report_error=event.get('report_error','')
@@ -221,11 +277,36 @@ class Worker:
         proc.wait()
         self.errors_done.wait(.5)
         with self.lock:
+            interrupted=not getattr(self,'_finished_event',False)
+            folder=self.folder
+            reason=getattr(self,'_watchdog_reason','') or 'Testing worker exited before publishing completion (exit code '+str(getattr(proc,'returncode','unknown'))+').'
+            if interrupted and folder:self.state.update(phase='Recovering partial results',message=reason,error=reason)
+        recovered=[]
+        if interrupted and folder:
+            try:
+                from execution_recovery import recover_worker_outputs
+                recovered=recover_worker_outputs(folder,reason)
+            except Exception:pass
+        with self.lock:
             for pipe in (proc.stdin,proc.stdout):
                 try:pipe.close()
                 except OSError:pass
-            self.state['running']=False;self.state['auth']=False
-            if self.state['percent']<100 and 'AuditPilot_Report.pdf' in self.state.get('files',[]):
+            self.state['auth']=False;self.state['auth_pending']=False;self.state['paused']=False;self.state['pause_requested']=False
+            self.state['running']=False
+            if folder:
+                try:
+                    from report_task import read_results
+                    final=read_results(folder);d=final.get('discovery',{})
+                    self.state.update(checks=final['checks'],summary=final.get('summary',{}),coverage=final.get('coverage',{}),discovery=d,scenario_inventory=final.get('scenario_inventory',{}),quality_checks=final.get('quality_checks',[]),document=d.get('testing_document',{}),document_execution=d.get('document_execution',[]),single_pass_cases=d.get('single_pass',{}).get('document_cases',[]),executed_cases=d.get('executed_cases',[]))
+                except (OSError,ValueError,TypeError):pass
+            if interrupted and folder:
+                self.state['files']=list(dict.fromkeys(self.state.get('files',[])+recovered))
+                try:
+                    from report_task import read_results
+                    partial=read_results(folder);self.state.update(checks=partial['checks'],coverage=partial.get('coverage',{}),executed_cases=partial.get('discovery',{}).get('executed_cases',[]),summary=partial.get('summary',{}))
+                except (OSError,ValueError,TypeError):pass
+                self.state.update(phase='Interrupted — partial results',message=reason+' Saved evidence retained; unexecuted tests are not passed.',error=reason,percent=100,browser_status={'status':'Interrupted','message':reason})
+            elif self.state['percent']<100 and 'AuditPilot_Report.pdf' in self.state.get('files',[]):
                 self.state.update(phase='Report ready',message='PDF is ready. Some additional records may be incomplete.',percent=100)
             elif self.state['percent']<100 and self.folder and any((self.folder/name).is_file() for name in ('results.json','checks.jsonl')) and self.state.get('phase')=='Reporting':
                 self.state.update(phase='Report generation failed',message='Saved results are available. Retry PDF without retesting.',error='The report worker exited before publishing the PDF.')
@@ -234,17 +315,20 @@ class Worker:
                 self.state['error']='WORKER_START_OR_RUNTIME_FAILED: '+(diagnostic or 'Worker exited before completing; check Python dependencies and browser installation. Saved journals may be recoverable.')
                 self.state['browser_status']={'status':'Failed','message':self.state['error']}
     def command(self,action,value='',identity=''):
-        if action not in ('identity','secret','credentials','continue','cancel','skip_login','show_browser'):raise ValueError('Unknown command')
+        if action not in ('identity','secret','credentials','continue','cancel','skip_login','show_browser','pause','resume'):raise ValueError('Unknown command')
         if len(value)>2048 or len(identity)>2048:raise ValueError('Input is too long')
         with self.lock:
             if not self.proc or self.proc.poll() is not None:raise ValueError('No assessment is running.')
-            if action not in ('cancel','show_browser') and not self.state.get('auth'):raise ValueError('The worker is not waiting for authentication.')
-            if action not in ('cancel','skip_login','show_browser') and self.state.get('auth_pending'):raise ValueError('The current sign-in request is still being checked.')
-            if action not in ('cancel','skip_login','show_browser'):self.state['auth_pending']=True
+            if action not in ('cancel','show_browser','pause','resume') and not self.state.get('auth'):raise ValueError('The worker is not waiting for authentication.')
+            if action not in ('cancel','skip_login','show_browser','pause','resume') and self.state.get('auth_pending'):raise ValueError('The current sign-in request is still being checked.')
+            if action not in ('cancel','skip_login','show_browser','pause','resume'):self.state['auth_pending']=True
             payload={'action':action,'value':value}
             if identity:payload['identity']=identity
             try:
                 self.proc.stdin.write(json.dumps(payload)+'\n');self.proc.stdin.flush()
+                if action=='cancel':self._cancel_at=time.monotonic();self.state.update(message='Stopping safely and saving available results.',pause_requested=False)
+                elif action=='pause':self.state.update(pause_requested=True,message='Pause requested; current page will finish safely.')
+                elif action=='resume':self.state.update(pause_requested=False,paused=False,message='Resume requested.')
             except (OSError,ValueError,AttributeError):
                 self.state['auth_pending']=False
                 raise ValueError('The testing worker could not receive the sign-in command. Restart the assessment.')
@@ -341,7 +425,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(status);self.send_header('Content-Type',content_type);self.send_header('Content-Length',str(len(data)))
             self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer')
             self.send_header('Cross-Origin-Resource-Policy','same-origin')
-            self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+            self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
             if cookie:self.send_header('Set-Cookie',f'auditpilot={self.server.key}; Path=/; HttpOnly; SameSite=Strict')
             if filename:self.send_header('Content-Disposition','attachment; filename="'+filename+'"')
             self.end_headers()
@@ -377,7 +461,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/':
             page=(WEB/'index.html').read_text(encoding='utf-8').replace('{{CSRF}}',self.server.key)
             self.send(200,page,'text/html; charset=utf-8',cookie=True);return
-        if path in ('/app.js','/style.css'):
+        if path in ('/app.js','/workspace.js','/style.css','/live.css'):
             p=WEB/path[1:];self.send(200,p.read_bytes(),'text/javascript' if p.suffix=='.js' else 'text/css');return
         if path=='/api/health':self.send(200,{'status':'ready','application':'AuditPilot','scope':'loopback'});return
         if not self.authenticated():self.send(401,{'error':'Open the local dashboard first'});return
@@ -391,9 +475,9 @@ class Handler(BaseHTTPRequestHandler):
                     from report_task import read_results
                     result=read_results(folder)
                     if path.endswith('/excel'):
-                        from excel_report import generate,FILENAME
+                        from excel_report import generate,FILENAME,workbook_current
                         output=folder/FILENAME
-                        if not output.is_file():output=generate(result,folder)
+                        if not workbook_current(output,result):output=generate(result,folder)
                         mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
                     else:
                         from execution_diagnostics import save
@@ -417,6 +501,8 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/ai/status':
             from ai_manager import public_status
             self.send(200,public_status());return
+        if path=='/api/history':
+            self.send(200,{'runs':self.server.worker.history()});return
         if path=='/api/state':
             snapshot=self.server.worker.snapshot()
             if snapshot.get('document') and not snapshot.get('document_tasks'):
@@ -469,7 +555,14 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=='/api/dashboard/reset':
                 self.send(200,{'reset':self.server.worker.reset_dashboard()});return
             elif self.path=='/api/dashboard/restore':
-                self.send(200,{'restored':self.server.worker.restore_latest()});return
+                run_id=data.get('run_id','')
+                if run_id:
+                    if not isinstance(run_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',run_id):raise ValueError('Invalid report identifier.')
+                    with self.server.worker.lock:
+                        self.server.worker.report_folder(run_id)
+                        restored=self.server.worker.reset_dashboard() and self.server.worker.restore_latest(run_id)
+                else:restored=self.server.worker.restore_latest()
+                self.send(200,{'restored':restored});return
             elif self.path=='/api/start':
                 # Client cannot select private parser paths or inject worker options.
                 config={k:str(data[k]) for k in ('url','source') if k in data}
@@ -489,6 +582,22 @@ class Handler(BaseHTTPRequestHandler):
                         if not item or item['kind']!=kind:raise ValueError('Uploaded file no longer available. Upload again.')
                         if kind=='document':config['brief_path']=item['path']
                         else:config.update(source=item['path'],archive_gaps=item.get('gaps',[]))
+                if 'document_ids' in data:
+                    ids=data['document_ids']
+                    if not isinstance(ids,list) or len(ids)>20 or any(not isinstance(x,str) for x in ids):raise ValueError('Provide at most 20 uploaded documents.')
+                    if len(set(ids))!=len(ids):raise ValueError('Duplicate uploaded document.')
+                    with self.server.upload_lock:
+                        items=[self.server.uploads.get(uid) for uid in ids]
+                        if any(not item or item['kind']!='document' for item in items):raise ValueError('Uploaded document no longer available. Upload again.')
+                        if len(items)==1:config['brief_path']=items[0]['path']
+                        elif items:
+                            from briefs import MAX_TEXT,outline
+                            text='\n\n'.join(('```json\n'+item['text']+'\n```') if Path(item['path']).suffix.lower()=='.json' else item['text'] for item in items)
+                            if len(text)>MAX_TEXT:raise ValueError('Combined extracted text exceeds 1 million characters.')
+                            outline(text)
+                            folder=self.server.upload_dir/uuid.uuid4().hex;folder.mkdir();path=folder/'Combined_Test_Requirements.md';path.write_text(text,encoding='utf-8')
+                            config['brief_path']=str(path)
+                            config['brief_sources']=[item['path'] for item in items]
                 # Preserve the existing simple start contract for clients without uploads.
                 self.server.worker.start(config)
             elif self.path=='/api/baseline':

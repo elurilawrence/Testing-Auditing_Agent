@@ -1,6 +1,6 @@
 """A separate progress tab: no widgets are injected into audited application pages."""
 from __future__ import annotations
-import asyncio
+import asyncio,base64
 from pathlib import Path
 from model import safe_url
 ROOT=Path(__file__).resolve().parent.parent
@@ -13,7 +13,8 @@ class LiveView:
         if not enabled:return
         try:
             self.context=self.audit.context;self.page=await self.context.new_page()
-            await self.page.set_content((ROOT/'web/live.html').read_text(encoding='utf-8'))
+            html=(ROOT/'web/live.html').read_text(encoding='utf-8');css=base64.b64encode((ROOT/'web/live.css').read_bytes()).decode('ascii')
+            await self.page.set_content(html.replace('href="live.css"','href="data:text/css;base64,'+css+'"'))
         except Exception:
             self.run.event('browser_status',status='Open',message='The testing application tab is open. The additional progress tab could not be created.')
     async def update(self):
@@ -34,8 +35,8 @@ class LiveView:
                     self.run.browser_focus.clear()
                     if self.audit.page and not self.audit.page.is_closed():
                         from authentication import AuthController
-                        await AuthController(self.audit,self.audit.page).show_browser()
-                await self.update()
+                        await asyncio.wait_for(AuthController(self.audit,self.audit.page).show_browser(),timeout=8)
+                await asyncio.wait_for(self.update(),timeout=5)
             except Exception:pass
             await asyncio.sleep(.3)
     async def close(self):
