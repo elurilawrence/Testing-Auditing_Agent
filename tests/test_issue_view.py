@@ -72,6 +72,6 @@ def test_default_dashboard_shows_issues_and_browser_button_does_not_touch_login(
             assert worker.commands==[('show_browser','','')]
             assert page.locator('#identity').input_value()=='9876543210'
             page.locator('#issues tr').click();expect(page.locator('#detail')).to_contain_text('HTTP 500')
-            assert 'SOLUTION' not in page.locator('#detail').inner_text() and page.locator('#filter').input_value()=='Failed'
+            assert 'SOLUTION' not in page.locator('#detail').inner_text() and page.locator('#filter').input_value()=='Application bug'
             assert not errors;browser.close()
     finally:server.shutdown();server.server_close()

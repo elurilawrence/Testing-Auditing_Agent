@@ -12,7 +12,7 @@ const handlers={},globalHandlers={},classes=new Set(),calls=[],messages=[];
 const drop={addEventListener:(n,f)=>handlers[n]=f,classList:{add:n=>classes.add(n),remove:n=>classes.delete(n)},contains:()=>false};
 const input={value:'old'},$=id=>id==='document-drop'?drop:input;
 const window={addEventListener:(n,f)=>globalHandlers[n]=f};
-const state={running:false};let uploading=0;
+const state={running:false};let uploading=0,dashboardInitializing=false,restoringSaved=false;
 const upload=(...args)=>calls.push(args),toast=m=>messages.push(m);
 function event(files){return {dataTransfer:{files,types:['Files']},preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true}}}
 '''+block+'''

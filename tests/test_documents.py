@@ -95,7 +95,7 @@ def test_browser_focus_does_not_reload(local_data):
 def test_document_workspace_upload_copy_toast_issues_and_mobile(local_data,browser_options):
     from playwright.sync_api import sync_playwright,expect
     import os
-    worker=Worker();worker.state.update(checks=[{'id':'TC-1','category':'API','module':'Users','title':'Endpoint fails','expected':'Success','actual':'HTTP 500','status':'Failed','confidence':'Confirmed','severity':'High','remediation':'Fix API'}],summary={'Failed':1})
+    worker=Worker();worker.state.update(running=True,checks=[{'evidence':['GET /users HTTP 500'],'id':'TC-1','category':'API','module':'Users','title':'Endpoint fails','expected':'Success','actual':'HTTP 500','status':'Failed','confidence':'Confirmed','severity':'High','remediation':'Fix API'}],summary={'Failed':1})
     server=Server(0,worker);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as pw:
@@ -104,11 +104,14 @@ def test_document_workspace_upload_copy_toast_issues_and_mobile(local_data,brows
             page.goto(f'http://127.0.0.1:{server.server_port}/')
             page.locator('#copy-prompt').click();expect(page.locator('#toast')).to_have_text('Prompt copied to clipboard.')
             expected_prompt=(ROOT/'resources/Testing_Prompt.md').read_text().strip()
-            assert page.evaluate('navigator.clipboard.readText()')==expected_prompt
+            assert page.evaluate('navigator.clipboard.readText()').replace('\r\n','\n')==expected_prompt
+            with worker.lock:
+                worker.state['running']=False
+            expect(page.locator('#start')).to_be_enabled()
             page.locator('#document').set_input_files({'name':'requirements.md','mimeType':'text/markdown','buffer':b'## 1. API Testing\n- Verify users endpoint'})
             expect(page.locator('#upload-note')).to_contain_text('requirements.md ready')
             page.locator('#copy-prompt').click();expect(page.locator('#toast')).to_have_text('Prompt copied to clipboard.')
-            assert page.evaluate('navigator.clipboard.readText()')==(ROOT/'resources/Testing_Prompt.md').read_text().strip()
+            assert page.evaluate('navigator.clipboard.readText()').replace('\r\n','\n')==(ROOT/'resources/Testing_Prompt.md').read_text().strip()
             page.locator('.tabs [data-tab=issues]').click();expect(page.locator('#issues')).to_contain_text('Endpoint fails')
             assert page.get_by_role('link',name='Download issues CSV',exact=True).count()==0
             response=page.request.get(f'http://127.0.0.1:{server.server_port}/api/issues');assert response.status==200 and 'Endpoint fails' in response.text()

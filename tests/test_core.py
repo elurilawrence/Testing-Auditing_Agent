@@ -118,7 +118,7 @@ def browser_options(monkeypatch):
 
 @pytest.mark.integration
 def test_browser_observes_and_never_mutates(local_data,monkeypatch,site,browser_options):
-    r=Run({'url':site+'/',**browser_options});b=BrowserAudit(r,queue.Queue());b.viewports=[(360,800),(1440,900)]
+    r=Run({'full_audit':True,'url':site+'/',**browser_options});b=BrowserAudit(r,queue.Queue());b.viewports=[(360,800),(1440,900)]
     asyncio.run(b.execute());r.finished=now();r.state='Completed controlled browser fixture';r.save();generate_reports(r.result(),r.path)
     assert Fixture.writes==0
     assert any(c['status']=='Failed' and c['title']=='Server error response' for c in r.checks)
@@ -128,7 +128,7 @@ def test_browser_observes_and_never_mutates(local_data,monkeypatch,site,browser_
     assert list((r.path/'evidence').glob('*.png'))
     assert all(req['duration_ms']>=0 for req in r.requests)
     # Keep a reproducible sample bundle for review.
-    sample=Path(__file__).resolve().parents[1]/'release'/'Sample_Assessment'
+    sample=local_data/'Sample_Assessment'
     import shutil
     shutil.copytree(r.path,sample,dirs_exist_ok=True)
 

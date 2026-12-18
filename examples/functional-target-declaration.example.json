@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "environment": "isolated-testing",
+  "origin": "http://localhost:4200",
+  "expires": "REPLACE_WITH_UTC_ISO_EXPIRY_WITHIN_NEXT_24_HOURS",
+  "allow": ["functional-controls", "functional-download", "functional-upload", "generated-read-api", "document-crud"],
+  "crud_paths": ["/api/records"],
+  "functional_paths": ["/api/records/template", "/api/records/export", "/api/records/upload"]
+}

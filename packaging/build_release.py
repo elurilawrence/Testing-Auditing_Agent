@@ -1,6 +1,6 @@
 """Reproducible Windows payload assembly. Build on Linux; no target code is run."""
 from __future__ import annotations
-import email, hashlib, json, os, pathlib, re, shutil, subprocess, tarfile, zipfile
+import email, hashlib, json, os, pathlib, re, shutil, subprocess, tarfile, zipfile, sys
 from packaging.utils import parse_wheel_filename
 
 ROOT=pathlib.Path(__file__).resolve().parent.parent
@@ -44,11 +44,16 @@ def build():
     extract_zip(V/'zap.zip',BUILD/'tools'/'zap',select=zapfile)
     extract_zip(V/'java.zip',BUILD/'tools'/'java',strip=1)
     extract_zip(V/'gitleaks.zip',BUILD/'tools'/'gitleaks')
-    extract_zip(V/'llama-win.zip',BUILD/'tools'/'llama')
-    models=BUILD/'models';models.mkdir(exist_ok=True)
-    shutil.copy2(V/'qwen-coder-0.5b-q4.gguf',models/'qwen2.5-coder-0.5b-instruct-q4_k_m.gguf')
+    local_model='--with-local-model' in sys.argv
+    if local_model:
+        extract_zip(V/'llama-win.zip',BUILD/'tools'/'llama')
+        models=BUILD/'models';models.mkdir(exist_ok=True)
+        shutil.copy2(V/'qwen-coder-0.5b-q4.gguf',models/'qwen2.5-coder-0.5b-instruct-q4_k_m.gguf')
+    else:
+        shutil.rmtree(BUILD/'models',ignore_errors=True)
+        shutil.rmtree(BUILD/'tools'/'llama',ignore_errors=True)
     notices=BUILD/'licenses';notices.mkdir(exist_ok=True)
-    for name in ['LICENSE.txt','THIRD_PARTY_NOTICES.md','README.md','FEATURE_MATRIX.md','RECOVER_REPORT.cmd','UPDATE_v2.0.0.md']:
+    for name in ['LICENSE.txt','THIRD_PARTY_NOTICES.md','README.md','FEATURE_MATRIX.md','RECOVER_REPORT.cmd','UPDATE_v2.0.0.md','AI_SETUP.md','.env.example']:
         if (ROOT/name).exists():shutil.copy2(ROOT/name,BUILD/name)
     for name in ['LICENSE','AUTHORS','CONTRIBUTORS']:
         if (V/'go'/name).exists():shutil.copy2(V/'go'/name,notices/('Go_'+name+'.txt'))
@@ -56,7 +61,7 @@ def build():
         if (V/name).exists():shutil.copy2(V/name,notices/name)
     for p in BUILD.rglob('__pycache__'):shutil.rmtree(p,ignore_errors=True)
     # Tests and source for the launcher are supplied in the separate source archive.
-    (BUILD/'BUILD_MANIFEST.json').write_text(json.dumps({'version':'2.0.0','python':'3.12.10','packages':manifest,'tool_release_assets':{name:json.loads((V/name).read_text()).get('tag_name') for name in ['zaproxy-release.json','temurin17-binaries-release.json','gitleaks-release.json','llama-binaries.json']}},indent=2))
+    (BUILD/'BUILD_MANIFEST.json').write_text(json.dumps({'version':'2.0.0','python':'3.12.10','packages':manifest,'tool_release_assets':{name:json.loads((V/name).read_text()).get('tag_name') for name in (['zaproxy-release.json','temurin17-binaries-release.json','gitleaks-release.json']+(['llama-binaries.json'] if local_model else []))}},indent=2))
     payload=ROOT/'packaging'/'payload.zip'
     print('Compressing standalone payload',flush=True)
     with zipfile.ZipFile(payload,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:

@@ -400,5 +400,6 @@
   "optional_dependencies": {
     "mysql_verification": "PyMySQL==1.2.4"
   },
-  "historical_binary_metadata": "Package wheels below are retained historical pins, not evidence of a new executable build."
+  "historical_binary_metadata": "Package wheels below are retained historical pins, not evidence of a new executable build.",
+  "cloud_update_notice": "Historical upstream receipt; not a validation or build of this cloud AI source update."
 }

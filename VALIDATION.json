@@ -63,5 +63,6 @@
     "Physical/native printing unverified; print preview suppressed",
     "No universal business oracle, exhaustive endpoint discovery, all possible screen sizes or native-app support claim",
     "28-check current workbook retained; old 103-check rules excluded"
-  ]
+  ],
+  "cloud_update_notice": "Historical upstream receipt; not a validation or build of this cloud AI source update."
 }

@@ -76,26 +76,19 @@ def developer_pdf(path,rows,result):
     generate(result,path.parent,filename=path.name,rows=rows)
 
 def developer_word(path,rows,result):
-    from defects import HEADERS,values
+    from functional_report import HEADERS,functional_rows
     from docx import Document
     from docx.shared import Inches,Pt
     from docx.enum.section import WD_ORIENT
     from docx.oxml import OxmlElement
     d=Document();sec=d.sections[0];sec.orientation=WD_ORIENT.LANDSCAPE;sec.page_width=Inches(11.7);sec.page_height=Inches(8.3)
-    sec.left_margin=sec.right_margin=Inches(.35);sec.top_margin=sec.bottom_margin=Inches(.4)
-    d.styles['Normal'].font.size=Pt(9);d.add_heading('Application defects',0);d.add_paragraph(result.get('application',''))
-    if rows:
-        t=d.add_table(rows=1,cols=8);t.style='Table Grid';t.autofit=False
-        widths=[.48,1.42,1.4,1.66,2.02,1.6,.66,1.6]
-        for col,w in zip(t.columns,widths):col.width=Inches(w)
-        for cell,h,w in zip(t.rows[0].cells,HEADERS,widths):cell.width=Inches(w);cell.text=h;cell.paragraphs[0].runs[0].bold=True
-        t.rows[0]._tr.get_or_add_trPr().append(OxmlElement('w:tblHeader'))
-        for row in rows:
-            for cell,v,w in zip(t.add_row().cells,values(row),widths):cell.width=Inches(w);cell.text=clean(v)
-    else:d.add_paragraph('No confirmed defects recorded. This does not establish complete testing.')
-    from casebook import case_lines
+    sec.left_margin=sec.right_margin=Inches(.45);sec.top_margin=sec.bottom_margin=Inches(.45)
+    d.styles['Normal'].font.size=Pt(10);d.add_heading('Software Functional Testing Report',0)
+    rows=functional_rows(result.get('checks',[]));t=d.add_table(rows=1,cols=4);t.style='Table Grid';t.autofit=False
+    for col,w in zip(t.columns,[.55,3.5,2.15,4.5]):col.width=Inches(w)
+    for cell,h in zip(t.rows[0].cells,HEADERS):cell.text=h;cell.paragraphs[0].runs[0].bold=True
+    t.rows[0]._tr.get_or_add_trPr().append(OxmlElement('w:tblHeader'))
     for row in rows:
-        d.add_heading(str(row['sno'])+'. '+row['title']+' — '+row.get('layer','Unclassified'),1)
-        for case in row.get('failed_cases',[]):
-            for line in case_lines(case):d.add_paragraph(line)
+        for cell,v in zip(t.add_row().cells,row):cell.text=clean(v)
+    if not rows:d.add_paragraph('No functional errors identified in the executed test cases.')
     d.save(path)

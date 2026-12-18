@@ -104,7 +104,7 @@ def test_scanner_starts_after_browser_and_failure_still_publishes_pdf(local_data
     monkeypatch.setattr(Zap,'start',start)
     monkeypatch.setattr(Zap,'stop',lambda self:None)
     monkeypatch.setattr('security.Zap.collect',lambda self:pytest.fail('Do not collect from failed scanner'))
-    r=Engine({'url':'http://fixture.invalid/','offline':True}).execute()
+    r=Engine({'url':'http://fixture.invalid/','offline':True,'full_audit':True}).execute()
     assert sequence==['browser','zap']
     from model import data_root
     assert (data_root()/'runs'/r['run_id']/'AuditPilot_Report.pdf').is_file()

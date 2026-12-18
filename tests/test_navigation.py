@@ -53,7 +53,7 @@ def test_link_chain_past_old_twelve_page_limit(local_data,navigation_site,browse
 
 @pytest.mark.integration
 def test_js_modules_nested_menu_tabs_and_api(local_data,navigation_site,browser_options):
-    r=Run({'url':navigation_site+'/',**browser_options});audit=BrowserAudit(r,queue.Queue());audit.viewports=[]
+    r=Run({'url':navigation_site+'/','full_audit':True,**browser_options});audit=BrowserAudit(r,queue.Queue());audit.viewports=[]
     asyncio.run(audit.execute())
     names={p['name'] for p in r.pages}
     assert {'Payments module','Officers module','Archived'}<=names
@@ -103,7 +103,7 @@ def test_model_summary_parser_rejects_incomplete_summary():
     with pytest.raises(ValueError):parse_analysis('{"modules":[')
 
 def test_screen_size_time_limit_is_reported(local_data):
-    r=Run({'url':'https://example.org/','max_scan_seconds':0});audit=BrowserAudit(r,queue.Queue());explorer=Explorer(audit)
+    r=Run({'url':'https://example.org/','max_scan_seconds':0,'full_audit':True});audit=BrowserAudit(r,queue.Queue());explorer=Explorer(audit)
     explorer.visited=[Task('one','https://example.org/','Overview',state='Checked')]
     class Page:
         async def set_viewport_size(self,size):pass

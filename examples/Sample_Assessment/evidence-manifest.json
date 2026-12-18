@@ -1,0 +1,32 @@
+[
+  {
+    "file": "evidence/page-01-1440.png",
+    "sha256": "d8cd5d48d6711fba42fe444817ce732df07536a85dd76a9e62c90495225073e0",
+    "bytes": 15853
+  },
+  {
+    "file": "evidence/page-01-1440x900.png",
+    "sha256": "d8cd5d48d6711fba42fe444817ce732df07536a85dd76a9e62c90495225073e0",
+    "bytes": 15853
+  },
+  {
+    "file": "evidence/page-01-360x800.png",
+    "sha256": "2f5cd67d17e8f910337e34ee20f79b8085335463980b1f85ddf4a5c0509d7d52",
+    "bytes": 14092
+  },
+  {
+    "file": "evidence/page-01-boundary-767.png",
+    "sha256": "5a56e6aead984c3ba8b9a6ed830a1f183972fa1139bb222364667929b627279c",
+    "bytes": 14224
+  },
+  {
+    "file": "evidence/page-01-boundary-768.png",
+    "sha256": "5a56e6aead984c3ba8b9a6ed830a1f183972fa1139bb222364667929b627279c",
+    "bytes": 14224
+  },
+  {
+    "file": "evidence/page-01-boundary-769.png",
+    "sha256": "d8cd5d48d6711fba42fe444817ce732df07536a85dd76a9e62c90495225073e0",
+    "bytes": 15853
+  }
+]

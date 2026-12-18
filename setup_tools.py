@@ -91,28 +91,31 @@ def main():
     print('Existing downloads are reused. No target application is scanned during setup.',flush=True)
     keep={'network','commonlib','database','pscan','pscanrules','alertFilters','callhome','exim'}
     def zap_member(name):return '/plugin/' not in name or name.rsplit('/',1)[-1].split('-')[0] in keep
+    local_model='--with-local-model' in sys.argv
     tasks=[
         ('browser.zip',f"https://storage.googleapis.com/chrome-for-testing-public/{browser['browserVersion']}/win64/chrome-win64.zip",ROOT/'browsers',0,None),
         ('zap.zip',release_asset('zaproxy-release.json',lambda n:n.endswith('Crossplatform.zip')),ROOT/'tools/zap',0,zap_member),
         ('java.zip',release_asset('temurin17-binaries-release.json',lambda n:'jre_x64_windows_hotspot' in n and n.endswith('.zip')),ROOT/'tools/java',1,None),
         ('gitleaks.zip',release_asset('gitleaks-release.json',lambda n:n.endswith('windows_x64.zip')),ROOT/'tools/gitleaks',0,None),
-        ('llama.zip',release_asset('llama-binaries.json',lambda n:'bin-win-cpu-x64.zip' in n),ROOT/'tools/llama',0,None),
     ]
+    if local_model:tasks.append(('llama.zip',release_asset('llama-binaries.json',lambda n:'bin-win-cpu-x64.zip' in n),ROOT/'tools/llama',0,None))
     failures=[]
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         jobs={pool.submit(install,*task):task[0] for task in tasks}
         for job in concurrent.futures.as_completed(jobs):
             try:job.result()
             except Exception as e:failures.append(jobs[job]);print('FAILED '+jobs[job]+': '+str(e),flush=True)
-    try:
-        p=download('https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf','qwen-model.gguf',HASHES['qwen-model.gguf'])
-        target=ROOT/'models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf';target.parent.mkdir(exist_ok=True)
-        if not target.exists() or target.stat().st_size!=p.stat().st_size:shutil.copy2(p,target)
-        for remote,name in [('LICENSE','QWEN_LICENSE.txt'),('README.md','QWEN_MODEL_CARD.md')]:
-            (ROOT/'licenses').mkdir(exist_ok=True)
-            license_path=download('https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/raw/main/'+remote,name)
-            shutil.copy2(license_path,ROOT/'licenses'/name)
-    except Exception as e:failures.append('local model');print('FAILED local model: '+str(e),flush=True)
+    if local_model:
+        try:
+            p=download('https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf','qwen-model.gguf',HASHES['qwen-model.gguf'])
+            target=ROOT/'models/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf';target.parent.mkdir(exist_ok=True)
+            if not target.exists() or target.stat().st_size!=p.stat().st_size:shutil.copy2(p,target)
+            for remote,name in [('LICENSE','QWEN_LICENSE.txt'),('README.md','QWEN_MODEL_CARD.md')]:
+                (ROOT/'licenses').mkdir(exist_ok=True)
+                license_path=download('https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/raw/main/'+remote,name)
+                shutil.copy2(license_path,ROOT/'licenses'/name)
+        except Exception as e:failures.append('local model');print('FAILED local model: '+str(e),flush=True)
+    else:print('Skipping local AI model and runtime (cloud-ready setup).',flush=True)
     if failures:
         print('Incomplete components: '+', '.join(failures)+'. Re-run this command to retry. Available checks can still run; missing components are Blocked.',flush=True)
         raise SystemExit(1)

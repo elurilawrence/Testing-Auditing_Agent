@@ -1,0 +1,23 @@
+{
+  "scope": "Source update based on AuditPilot_v2_Cloud_AI_Updated.zip",
+  "python_syntax": "Passed",
+  "javascript_syntax": "Passed",
+  "existing_regression_batch": {
+    "passed": 59,
+    "deselected": 2,
+    "command": "pytest -q tests/test_failed_only.py tests/test_document_flow.py tests/test_functional_reads.py tests/test_cloud_ai.py tests/test_core.py -k \"not browser_observes and not login_otp\"",
+    "note": "Executed before final documentation and discovery changes; not a full regression run."
+  },
+  "new_focused_batch": {
+    "passed": 4,
+    "command": "pytest -q tests/test_functional_table_update.py",
+    "note": "Real browser in-memory input and data-URL Excel download assertions, report and spreadsheet validation, mocked multipart upload gate."
+  },
+  "pdf_sample": "Rendered and visually checked; illustrative errors only.",
+  "limitations": [
+    "Browser HTTP navigation was blocked by the execution host; no live browser HTTP upload or public application test completed.",
+    "Full Windows dependency installation, Windows EXE build and full regression suite not verified.",
+    "Real provider API calls require user keys.",
+    "Document-bound controls, imports and complex business rules need exact fixtures and isolated authorization."
+  ]
+}

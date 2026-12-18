@@ -38,7 +38,7 @@ def module_site():
 
 @pytest.mark.integration
 def test_modules_complete_inline_without_document_reloads(local_data,module_site,browser_options):
-    events=[];r=Run({'url':module_site+'/dashboard',**browser_options},events.append)
+    events=[];r=Run({'full_audit':True,'url':module_site+'/dashboard',**browser_options},events.append)
     audit=BrowserAudit(r,queue.Queue());audit.viewports=[(360,800),(1440,900)]
     # Inspect the live browser once at the end of exploration, before it closes.
     observed={};original_axe=audit.axe
@@ -101,7 +101,7 @@ def test_same_error_url_is_not_refreshed_for_each_module(local_data,module_site,
 
 @pytest.mark.integration
 def test_target_resize_reload_disables_further_size_sweeps(local_data,module_site,browser_options):
-    r=Run({'url':module_site+'/resize-app','max_pages':4,**browser_options});audit=BrowserAudit(r,queue.Queue());audit.viewports=[(360,800),(768,900),(1440,900)]
+    r=Run({'full_audit':True,'url':module_site+'/resize-app','max_pages':4,**browser_options});audit=BrowserAudit(r,queue.Queue());audit.viewports=[(360,800),(768,900),(1440,900)]
     asyncio.run(audit.execute())
     assert r.coverage['pages_checked']==4
     assert r.coverage['pages_refreshed']==0

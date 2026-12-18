@@ -125,7 +125,7 @@ def test_locust_real_bounded_probe(fixture_site,local_data):
 @pytest.mark.integration
 def test_browser_staging_api_pipeline_does_not_leak_session(local_data,browser_options,fixture_site):
     from browser import BrowserAudit
-    url,hits=fixture_site;r=Run({'url':url,'allow_active':True,**browser_options,'max_pages':1})
+    url,hits=fixture_site;r=Run({'url':url,'allow_active':True,**browser_options,'full_audit':True,'max_pages':1})
     audit=BrowserAudit(r,queue.Queue());audit.viewports=[(390,844)]
     asyncio.run(audit.execute())
     assert r.active_policy and r.generated_api.get('requests',0)>0,r.tool_runs
@@ -186,7 +186,7 @@ def test_lighthouse_snapshots_current_browser_without_reload(local_data,browser_
     import browser_addons
     from browser import BrowserAudit
     monkeypatch.setattr(browser_addons,'node',lambda:Path(shutil.which('node')))
-    url,hits=fixture_site;r=Run({'url':url,**browser_options,'max_pages':1})
+    url,hits=fixture_site;r=Run({'url':url,**browser_options,'full_audit':True,'max_pages':1})
     audit=BrowserAudit(r,queue.Queue());audit.viewports=[(390,844)];asyncio.run(audit.execute())
     assert r.tool_runs['Lighthouse']['status']=='Completed',r.tool_runs
     assert r.lighthouse['mode']=='snapshot' and r.lighthouse.get('audits')

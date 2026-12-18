@@ -70,6 +70,9 @@ class Check:
     request_id: str = ''
     test_case: dict = dataclasses.field(default_factory=dict)
     regression_status: str = ''
+    execution_failure: bool = False
+    execution_reason: str = ''
+    recovery_attempts: list = dataclasses.field(default_factory=list)
     timestamp: str = dataclasses.field(default_factory=now)
 
 class Run:
@@ -86,6 +89,8 @@ class Run:
         self.coverage={}; self.api_results=[];self.network_blocks=[];self.current_module='';self.current_page_id='';self.current_steps=[];self.current_viewport={}
         self.started=now(); self.finished=None; self.cancel=threading.Event()
         self.discovery={'files':0,'truncated':False,'source_available':False,'api_candidates':0}
+        from performance import Performance
+        self.performance=Performance()
         self.tool_versions={}; self.resources=[]
         self.tool_runs={};self.active_policy={};self.generated_api={};self.load_probe={};self.lighthouse={};self.visual_snapshots=[];self.consolidated_findings=[]
         self.quality=None;self.quality_results=[]

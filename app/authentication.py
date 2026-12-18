@@ -9,34 +9,40 @@ REJECTION=re.compile(r'incorrect|invalid|wrong|expired|not registered|not found|
 LOGIN_PATH=re.compile(r'login|signin|sign-in|authenticate|/otp(?:/|$)|verify.?code',re.I)
 
 async def _inspect_form(page):
-    fields=await page.locator('input,textarea,[contenteditable=true][role=textbox]').evaluate_all(r'''els => els.map((e,index)=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {index,visible:r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden',disabled:e.disabled||e.readOnly,type:e.isContentEditable?'contenteditable':(e.type||'text').toLowerCase(),hint:[e.name,e.id,e.placeholder,e.getAttribute('aria-label'),e.getAttribute('aria-labelledby')?.split(/\s+/).map(id=>document.getElementById(id)?.innerText||'').join(' '),...[...(e.labels||[])].map(l=>l.innerText)].filter(Boolean).join(' ').slice(0,250),auto:e.autocomplete||'',numeric:e.inputMode==='numeric'||e.type==='number',max:e.maxLength||-1,otp:!!e.closest('ng-otp-input,input-otp,[class*=otp],[class*=verification-code]')||/otp/i.test(e.getRootNode().host?.tagName||''),validation:e.willValidate&&!e.validity.valid?e.validationMessage:''}})''')
+    fields=await page.locator('input,textarea,[contenteditable=true][role=textbox]').evaluate_all(r'''els => els.map((e,index)=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);const vis=n=>{const q=n.getBoundingClientRect(),v=getComputedStyle(n);return q.width&&q.height&&v.visibility!=='hidden'&&v.display!=='none'};const cue=/^(?:(?:investor|user|admin|phone|mobile|email|account)\s+)?(?:sign[ -]?in|log[ -]?in|login|send otp|verify otp|get otp|generate otp|request otp|enter (?:your |the )?(?:verification code|otp|mobile number|phone number)|verify (?:your |the )?code)(?:\s+(?:with|using|to)\b.*)?[.!]?$/i;let authContext=false;for(let n=e.parentElement,depth=0;n&&n!==document.body&&depth<6;n=n.parentElement,depth++){if(n.matches('header,nav,aside,main,[role=navigation],[role=main]')){if(!n.matches('main,[role=main]'))break;}const controls=[...n.querySelectorAll('h1,h2,h3,legend,button,input[type=submit],[role=button]')].filter(x=>vis(x)&&(!x.closest('header,nav,aside')||x.closest('form,[role=dialog]')));if(controls.some(x=>cue.test((x.innerText||x.value||x.getAttribute('aria-label')||'').trim()))){authContext=true;break;}if(n.matches('[role=dialog]'))break;}if(!authContext && e.type==='tel'){
+ const group=e.closest('form')||e.closest('label')||e;
+ const heading=group.previousElementSibling;
+ authContext=!!(heading && heading.matches('h1,h2,h3') && vis(heading) && cue.test(heading.innerText.trim()));
+}return {index,authContext,visible:r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden',disabled:e.disabled||e.readOnly,type:e.isContentEditable?'contenteditable':(e.type||'text').toLowerCase(),hint:[e.name,e.id,e.placeholder,e.getAttribute('aria-label'),e.getAttribute('aria-labelledby')?.split(/\s+/).map(id=>document.getElementById(id)?.innerText||'').join(' '),...[...(e.labels||[])].map(l=>l.innerText)].filter(Boolean).join(' ').slice(0,250),auto:e.autocomplete||'',numeric:e.inputMode==='numeric'||e.type==='number',max:e.maxLength||-1,otp:!!e.closest('ng-otp-input,input-otp,[class*=otp],[class*=verification-code]')||/otp/i.test(e.getRootNode().host?.tagName||''),validation:e.willValidate&&!e.validity.valid?e.validationMessage:''}})''')
     view=await page.evaluate(r'''() => {const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width&&r.height&&s.display!=='none'&&s.visibility!=='hidden'};const texts=[...document.querySelectorAll('[role=alert],.alert-danger,.error-message,.error,.invalid-feedback,mat-error,.mat-mdc-form-field-error,.toast,.toast-error,[aria-live=assertive],.swal2-html-container,p,small')].filter(visible).map(e=>(e.innerText||'').replace(/\s+/g,' ').trim()).filter(t=>t&&t.length<350);return {text:(document.body?.innerText||'').slice(0,5000),errors:[...new Set(texts)].slice(0,40),marker:!![...document.querySelectorAll('a,button,[role=button]')].filter(visible).find(e=>/^(?:log out|logout|sign out)$/i.test((e.innerText||e.getAttribute('aria-label')||'').trim()))}}''')
+    path_auth=bool(LOGIN_PATH.search(urllib.parse.urlsplit(page.url).path+urllib.parse.urlsplit(page.url).fragment))
     usable=[f for f in fields if f['visible'] and not f['disabled'] and f['type'] not in ('hidden','checkbox','radio','submit','button','file')]
     cue=bool(re.search(r'otp|one.?time|verification code|verify (?:your )?code|enter (?:the )?code',view['text'],re.I))
     otp=[];password=[];identity=[]
     for f in usable:
         hint=f['hint'];phone_hint=bool(re.search(r'phone|mobile|telephone|\bcontact\b',hint,re.I) or f['auto'].startswith('tel'))
         phone=phone_hint or (f['type']=='tel' and f['max'] not in range(1,9))
-        excluded=bool(re.search(r'country|dial.?code|postal|zip|captcha|coupon|promo',hint,re.I))
+        excluded=bool(re.search(r'country|dial.?code|postal|zip|captcha|coupon|promo|\b(?:search|filter|sort|query)\b',hint,re.I)) or f['type']=='search'
         strong=f['auto']=='one-time-code' or f['otp'] or bool(re.search(r'otp|verification|one.?time|(?:^|\b)(?:code|pin)(?:\b|$)',hint,re.I))
-        split=f['max']==1 and cue
-        numeric=cue and (f['numeric'] or f['type']=='tel') and 4<=f['max']<=8 and not phone and not re.search('password',hint,re.I)
-        if not excluded and (f['auto']=='one-time-code' or (not phone_hint and (strong or split or numeric))):otp.append(f)
+        split=f['max']==1 and cue and (f.get('authContext') or path_auth)
+        numeric=cue and (f.get('authContext') or path_auth) and (f['numeric'] or f['type']=='tel') and 4<=f['max']<=8 and not phone and not re.search('password',hint,re.I)
+        if not excluded and (f['auto']=='one-time-code' or (not phone_hint and ((strong and (f.get('authContext') or path_auth or f['otp'] or bool(re.search(r'otp|verification|one.?time',hint,re.I)))) or split or numeric))):otp.append(f)
         elif f['type']=='password':password.append(f)
-        elif f['type'] in ('text','email','tel','number') and not excluded:identity.append(f)
+        elif f['type'] in ('text','email','tel','number') and not excluded and (f.get('authContext') or path_auth):identity.append(f)
     phone=any(f['type']=='tel' or f['auto'].startswith('tel') or re.search(r'phone|mobile|telephone|\bcontact\b',f['hint'],re.I) for f in identity)
-    context=bool(LOGIN_PATH.search(urllib.parse.urlsplit(page.url).path+urllib.parse.urlsplit(page.url).fragment) or re.search(r'\b(?:sign in|log in|login|send otp|verify otp|get otp|generate otp|request otp|enter (?:your )?(?:mobile|phone)(?: number)?)\b',view['text'],re.I))
+    context=path_auth or any(f.get('authContext') for f in identity)
     errors=[t for t in view['errors'] if REJECTION.search(t) and (context or otp or password or re.search(r'credentials|password|otp|user incorrect|user not found|access denied|authentication|sign.?in',t,re.I))]
-    needed=bool(otp or password or (context and identity) or LOGIN_PATH.search(urllib.parse.urlsplit(page.url).path+urllib.parse.urlsplit(page.url).fragment))
+    needed=bool(otp or password or (context and identity) or path_auth)
     if view['marker'] and not otp and not password:needed=False;errors=[]
     missing=not usable and bool(re.search(r'page.*(?:not found|could not be found)|\b404\b',view['text'],re.I))
     return {'identity':identity,'otp':otp,'password':password,'phone':phone,'needed':needed,'errors':errors,'text_length':len(view['text'].strip()),'marker':view['marker'],'otp_cue':cue,'missing':missing}
 
 async def inspect_form(page):
     for attempt in range(5):
-        try:return await _inspect_form(page)
-        except Exception:
-            if page.is_closed() or attempt==4:raise
+        try:return await asyncio.wait_for(_inspect_form(page),timeout=5)
+        except Exception as error:
+            from browser_lifecycle import target_closed
+            if target_closed(error) or page.is_closed() or attempt==4:raise
             await asyncio.sleep(.1)
 
 class AuthController:

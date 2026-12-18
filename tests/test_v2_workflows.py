@@ -64,6 +64,8 @@ def test_actual_ui_data_entry_persists_and_verifies_soft_delete(local_data,brows
             audit.context=await audit.browser.new_context();audit.guards=InteractionGuards(audit);await audit.guards.install();await audit.context.route('**/*',audit.route)
             audit.context.on('dialog',lambda d:audit.spawn(audit.guards.native_dialog(d)))
             audit.page=await audit.context.new_page()
+            from navigation import Explorer
+            audit.crawler=Explorer(audit)
             plan={'ui_crud':[{'name':'Records data-entry lifecycle','page':'/records','collection':'/api/records','db_table':'records','create':{'name':'{{run_token}}','description':'Synthetic fixture'},'update':{'name':'{{run_token}} updated','description':'Changed fixture'}}]}
             if mode=='automatic':
                 plan['ui_crud'][0].pop('create');plan['ui_crud'][0].pop('update')
@@ -82,7 +84,10 @@ def test_actual_ui_data_entry_persists_and_verifies_soft_delete(local_data,brows
             from fallback_pdf import generate
             from pypdf import PdfReader
             pdf=generate(r.result(),r.path);text='\n'.join(p.extract_text() for p in PdfReader(pdf).pages)
-            assert 'Executed test case details' in text and 'Synthetic fixture' in text and 'Step 1' in text and 'Area: API / Integration' in text
+            report=' '.join(text.split())
+            assert 'Executed Test Case' in report and case['id'] in report
+            assert 'Synthetic fixture' in report and 'Enter field' in report
+            assert 'PATCH /api/records/2' in report and 'Expected:' in report
         return r
     asyncio.run(scenario())
 

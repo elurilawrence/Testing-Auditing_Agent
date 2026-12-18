@@ -69,7 +69,8 @@ Include exactly ONE fenced JSON block in the OUTPUT document, using this structu
   "pages": [],
   "endpoints": [],
   "crud": [],
-  "ui_crud": []
+  "ui_crud": [],
+  "functional": []
 }
 ```
 
@@ -118,6 +119,15 @@ UI_CRUD
 Use ui_crud for source-confirmed browser data-entry workflows on a standard REST collection. Each object supports name, page, collection, id_field, record_field, update_method, create, update, open_button, save_button, edit_button, delete_button, fields, option_labels, db_table, db_id_column. Button values are exact accessible labels, not code. fields maps API field keys to the visible field label or stable name/id. option_labels maps a field key to a dictionary of submitted values and corresponding exact visible option labels. Name/id/formcontrolname native controls and role=combobox/Material selectors are supported. create/update follow the same valid flat primitive fixture and {{run_token}} rules. Omit optional keys rather than inserting dummy bindings. Keep API-only crud and ui_crud separate to avoid duplicate writes for the same scenario. The runner can automatically match a uniquely discovered page slug to an owner-declared disposable collection and generate simple native-field data, but it cannot invent foreign keys, complex patterns or business expectations. UI CRUD confirms real browser field entry, submitted requests, persisted values, and soft deletion. It retains created record IDs and d_in evidence. A missing flag requires local SELECT-only DB verification configured outside this document. Custom/RPC or multi-page transactions require a dedicated adapter and must remain explicitly unsupported until implemented.
 
 If the contract or safe test data is incomplete, omit that CRUD fixture and explain the missing prerequisite in section 8. Use empty arrays where no entries can be grounded. Do not put explanatory placeholders, comments or trailing commas inside executable JSON. Do not include additional example JSON blocks that the agent could mistake for real fixtures.
+
+FUNCTIONAL
+For every source-confirmed field, control, download, import, validation, pagination, filter, search and other business workflow, produce individual functional test cases. Include an original test case ID, exact page path, name, kind and actual visible labels. Use the functional array only for bindings supported below. Every expected result must come from source or explicit business requirements, not speculation.
+- controls: id, name, page, kind=controls, steps. Supported steps contain action, label, value and optional expected/role. Actions: fill, select (native option label), check (boolean), click (exact button/link label), assert_text (exact visible message), assert_value, assert_invalid, assert_count (role row/option/listitem/button), assert_enabled. Record the actual input and assertion. No arbitrary JavaScript, CSS or HTML. Unknown writes are blocked.
+- download: id, name, page, kind=download, button, endpoint (exact same-origin GET route), format=xlsx/csv/pdf; for spreadsheets supply headers, row_count and/or expected_rows only when independently known. Include Get Template, Download Excel, PDF and CSV exports.
+- upload: id, name, page, kind=upload, file_label, button (or auto_upload=true), endpoint (exact same-origin multipart POST route), headers, rows (arrays of synthetic values), expected_status, optional expected_text, verify_page and invalid_format=true for unsupported file tests. Each nonempty row must contain {{run_token}} in an appropriate field. Include valid imports, empty workbooks, missing columns, invalid values and duplicate rows where the contract permits them. Uploads require an explicitly disposable endpoint and isolated authorization. No real personal data or formulas.
+- form_validation: id, name, page, kind=form_validation, collection (disposable POST resource), payload (flat synthetic object containing {{run_token}}), fields (API keys to exact accessible field labels), optional open_button, save_button, expected_status and expected_text. Include email/phone/required/boundary/duplicate validations according to actual source rules. Only explicit disposable writes are permitted.
+- api_validation: id, name, page, kind=api_validation, collection, payload, expected_status. Same exact disposable POST restrictions. Expected rejection statuses must be source-confirmed (400,409,413,415,422). Do not invent phone lengths or assume all emails must be Gmail. Negative fixtures that are unexpectedly accepted may leave test records; do not guess cleanup IDs.
+Use a separate case per assertion or operation where useful. Unknown custom controls, exports using POST, cross-origin write APIs and complex multipart payloads require dedicated adapters; describe them in section 8 instead of inventing test bindings.
 
 ## 8. Execution prerequisites and unsupported flows
 Use this table:

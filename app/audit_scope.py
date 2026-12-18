@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime as dt,secrets,time,urllib.parse
 from policy import origin,validate_url,request_policy
 
-CAPABILITIES={'generated-read-api','bounded-load','discovery','nuclei-read-checks','document-crud'}
+CAPABILITIES={'generated-read-api','bounded-load','discovery','nuclei-read-checks','document-crud','functional-controls','functional-download','functional-upload'}
 
 def validate_attestation(document,target,enabled):
     if not enabled:raise ValueError('Active checks were not authorized for an isolated test environment.')
@@ -16,7 +16,9 @@ def validate_attestation(document,target,enabled):
     if not isinstance(allowed,list) or not all(isinstance(x,str) for x in allowed):raise ValueError('Invalid target capability declaration.')
     crud_paths=document.get('crud_paths',[])
     if not isinstance(crud_paths,list) or len(crud_paths)>20 or any(not isinstance(p,str) or not __import__('re').fullmatch(r'/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)+',p) or any(x in p.split('/') for x in ('.','..')) for p in crud_paths):raise ValueError('CRUD requires exact disposable collection paths, never the site root.')
-    return {'crud_paths':crud_paths,'origin':urllib.parse.urlunsplit((*urllib.parse.urlsplit(target)[:2],'','','')),'expires':expiry.isoformat(),'allow':sorted(CAPABILITIES.intersection(allowed)),'evidence':'Target-hosted owner declaration plus user authorization; actual infrastructure isolation is not independently proven.'}
+    functional_paths=document.get('functional_paths',[])
+    if not isinstance(functional_paths,list) or len(functional_paths)>50 or any(not isinstance(p,str) or not __import__('re').fullmatch(r'/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_.-]+)*',p) or any(x in ('.','..') for x in p.split('/')) for p in functional_paths):raise ValueError('Functional transfers require exact endpoint paths.')
+    return {'functional_paths':functional_paths,'crud_paths':crud_paths,'origin':urllib.parse.urlunsplit((*urllib.parse.urlsplit(target)[:2],'','','')),'expires':expiry.isoformat(),'allow':sorted(CAPABILITIES.intersection(allowed)),'evidence':'Target-hosted owner declaration plus user authorization; actual infrastructure isolation is not independently proven.'}
 
 def permits(permission,target,capability):
     try:return capability in permission['allow'] and origin(permission['origin'])==origin(target) and dt.datetime.now(dt.timezone.utc)<dt.datetime.fromisoformat(permission['expires'])

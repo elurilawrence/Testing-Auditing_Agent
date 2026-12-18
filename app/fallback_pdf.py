@@ -5,10 +5,9 @@ remain unchanged; unsupported standard-font characters are explicitly escaped.
 """
 import os,re,tempfile,unicodedata,zlib
 from pathlib import Path
-from defects import confirmed_issues
-from casebook import case_lines
+from functional_report import functional_rows, HEADERS, plain
 
-PDF_LAYOUT_MARKER = b"% AuditPilot failures layout v2"
+PDF_LAYOUT_MARKER = b"% AuditPilot functional table v3"
 
 # Standard PDF Helvetica glyph widths, in thousandths of an em (ASCII 32-126).
 _WIDTHS = (
@@ -63,11 +62,11 @@ def _literal(s):
     return b'('+s.encode('cp1252').replace(b'\\',b'\\\\').replace(b'(',b'\\(').replace(b')',b'\\)')+b')'
 
 def generate(result,folder,*,filename="AuditPilot_Report.pdf",rows=None):
-    """Publish a complete A4 PDF; preserve existing output if writing fails."""
-    if rows is None:rows=confirmed_issues(result['checks'])
-    folder=Path(folder)
-    target=folder/filename;fd,name=tempfile.mkstemp(prefix='.report-',suffix='.pdf',dir=folder)
-    pages=[];offsets={};commands=[];page_number=0; y=0
+    """Four-column landscape table, repeat header, split tall rows safely, atomic publication."""
+    rows=functional_rows(result.get('checks',[]))
+    folder=Path(folder);target=folder/filename;fd,name=tempfile.mkstemp(prefix='.report-',suffix='.pdf',dir=folder)
+    pages=[];offsets={};commands=[];page_number=0;y=0
+    widths=(40,250,157,321);left=36;right=left+sum(widths);font_size=9;leading=12;bottom=48
     try:
         with os.fdopen(fd,'wb') as f:
             f.write(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'+PDF_LAYOUT_MARKER+b'\n')
@@ -75,82 +74,44 @@ def generate(result,folder,*,filename="AuditPilot_Report.pdf",rows=None):
                 offsets[number]=f.tell();f.write(f'{number} 0 obj\n'.encode()+data+b'\nendobj\n')
             obj(3,b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>')
             obj(4,b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>')
-            def draw(value,x,baseline,size,color,bold=False):
-                font='F2' if bold else 'F1'
-                commands.append(f'BT /{font} {size} Tf {color} rg 1 0 0 1 {x} {baseline} Tm '.encode()+_literal(value)+b' Tj ET')
+            def draw(value,x,baseline,size=9,bold=False):
+                commands.append(f'BT /{"F2" if bold else "F1"} {size} Tf 0.12 0.16 0.22 rg 1 0 0 1 {x} {baseline} Tm '.encode()+_literal(_text(value))+b' Tj ET')
+            def cells(lines,height,header=False):
+                nonlocal y
+                if header:commands.append(f'0.92 0.94 0.97 rg {left} {y-height} {sum(widths)} {height} re f'.encode())
+                x=left
+                for w,ls in zip(widths,lines):
+                    commands.append(f'0.71 0.75 0.80 RG 0.5 w {x} {y-height} {w} {height} re S'.encode())
+                    for j,line in enumerate(ls):draw(line,x+6,y-13-j*leading,bold=header)
+                    x+=w
+                y-=height
             def start_page():
                 nonlocal y,page_number
                 page_number+=1
-                commands.append(b'0.06 0.14 0.25 rg 0 764 595 78 re f')
-                draw('AUDITPILOT   /   QUALITY ASSURANCE',42,813,9,'0.64 0.80 0.98',True)
-                draw('Failed Test Report',42,780,24,'1 1 1',True)
-                commands.append(b'0.82 0.87 0.93 RG 42 42 m 553 42 l S')
-                draw('AuditPilot  /  Failed test cases',42,26,9,'0.32 0.39 0.49')
-                draw(f'Page {page_number}',492,26,9,'0.32 0.39 0.49')
-                y=736
+                draw('Software Functional Testing Report',left,558,19,True)
+                draw(('Illustrative sample only | Example errors: ' if result.get('state')=='Illustrative sample' else 'AuditPilot | Confirmed functional errors: ')+str(len(rows)),left,539,10)
+                draw('Page '+str(page_number),right-45,26,9)
+                draw('Recovered - partial coverage. Untested or blocked workflows are not included.' if str(result.get('state','')).startswith('Recovered') else 'Executed checks only. Untested or blocked workflows are not included.',left,26,9)
+                y=517;cells([[h] for h in HEADERS],24,True)
             def flush():
                 if not commands:return
-                page_id=5+2*len(pages);content_id=page_id+1;pages.append(page_id)
-                stream=zlib.compress(b'\n'.join(commands)+b'\n',1)
-                obj(page_id,f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R >>'.encode())
-                obj(content_id,f'<< /Length {len(stream)} /Filter /FlateDecode >>\nstream\n'.encode()+stream+b'endstream')
-                commands.clear()
-            def ensure(height):
-                if y-height<55:
-                    flush()
-                    start_page()
-            def add(value,size=10,bold=False,color='0.12 0.19 0.29',indent=0):
-                nonlocal y
-                width=(511-indent)*1000/size
-                for paragraph in _text(value).split('\n'):
-                    for line in _wrap(paragraph,width,bold):
-                        ensure(size+4)
-                        draw(line,42+indent,y,size,color,bold)
-                        y-=size+4
-            def field(label,value):
-                if value:
-                    ensure(28)
-                    add(label,9,True,'0.26 0.35 0.48')
-                    add(value)
+                pid=5+2*len(pages);cid=pid+1;pages.append(pid);stream=zlib.compress(b'\n'.join(commands)+b'\n',1)
+                obj(pid,f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {cid} 0 R >>'.encode())
+                obj(cid,f'<< /Length {len(stream)} /Filter /FlateDecode >>\nstream\n'.encode()+stream+b'\nendstream');commands.clear()
             start_page()
-            add(result.get('application') or 'Saved assessment',11,True)
-            add(f"{len(rows)} unique issues   /   {sum(r['occurrences'] for r in rows)} recorded occurrences",11)
-            if str(result.get('state','')).startswith('Recovered'):
-                add('Recovered results - partial coverage.')
-            if not rows:add('No confirmed defects recorded.')
-            y-=12
+            if not rows:draw('No functional errors identified in the executed test cases.',left,y-26,11)
             for row in rows:
-                if row.get("failed_cases") and y<450:
-                    flush()
-                    start_page()
-                ensure(125)
-                commands.append(f'0.91 0.95 0.99 rg 42 {y-10} 511 24 re f'.encode())
-                add(f"ISSUE {row['sno']:02d}   /   {row['severity'].upper()}   /   {row['layer']}",10,True,'0.12 0.30 0.53',8)
-                y-=5
-                add(row['title'],16,True)
-                add(f"{row['occurrences']} occurrence(s)  |  {row['regression_status']}",9,color='0.32 0.39 0.49')
-                y-=5
-                for label,key in [('Module / page','module'),('Expected result','expected'),('Actual result','actual'),('Steps to reproduce','steps_to_reproduce')]:
-                    field(label,row[key])
-                field('Evidence',' | '.join(row['evidence']))
-                for case in row.get('failed_cases',[]):
-                    ensure(45)
-                    y-=8
-                    add('Executed test case details',11,True,'0.12 0.30 0.53')
-                    for line in case_lines(case):
-                        if line.startswith('Step '):
-                            ensure(38)
-                            y-=3
-                            failed=line.rsplit(' | Result: ',1)[-1]=='Failed'
-                            add(line,10,True,'0.65 0.12 0.17' if failed else '0.12 0.30 0.53')
-                        else:
-                            add(line,9,indent=10 if line.startswith('  ') else 0)
-                y-=21
-            flush()
-            obj(1,b'<< /Type /Catalog /Pages 2 0 R >>')
-            obj(2,f"<< /Type /Pages /Count {len(pages)} /Kids [{' '.join(str(i)+' 0 R' for i in pages)}] >>".encode())
-            xref=f.tell();count=max(offsets)+1
-            f.write(f'xref\n0 {count}\n0000000000 65535 f \n'.encode())
+                lines=[[line for paragraph in _text(v).split('\n') for line in _wrap(paragraph,(w-12)*1000/font_size,False)] for w,v in zip(widths,row)]
+                total=max(map(len,lines));capacity=int((y-bottom-10)//leading)
+                if total>capacity and total<=35:flush();start_page()
+                while any(lines):
+                    cap=int((y-bottom-10)//leading)
+                    if cap<1:flush();start_page();cap=int((y-bottom-10)//leading)
+                    portion=[ls[:cap] for ls in lines];height=max(map(len,portion))*leading+10
+                    cells(portion,height);lines=[ls[cap:] for ls in lines]
+                    if any(lines):flush();start_page()
+            flush();obj(1,b'<< /Type /Catalog /Pages 2 0 R >>');obj(2,f"<< /Type /Pages /Count {len(pages)} /Kids [{' '.join(str(i)+' 0 R' for i in pages)}] >>".encode())
+            xref=f.tell();count=max(offsets)+1;f.write(f'xref\n0 {count}\n0000000000 65535 f \n'.encode())
             for i in range(1,count):f.write(f'{offsets[i]:010d} 00000 n \n'.encode())
             f.write(f'trailer\n<< /Size {count} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode())
         os.replace(name,target)

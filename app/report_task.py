@@ -45,7 +45,7 @@ def build_bounded(folder,timeout=REPORT_TIMEOUT):
     # A valid published PDF must not be hidden by optional diagnostics failures.
     try:
         from model import atomic_json
-        atomic_json(folder/'report-status.json',{'renderer':'streaming-standard-library','layout_version':2,
+        atomic_json(folder/'report-status.json',{'renderer':'streaming-standard-library','layout_version':3,
             'read_seconds':round(read_seconds,4),'total_seconds':round(time.monotonic()-started,4),
             'source_checks':len(result['checks']),'pdf_bytes':path.stat().st_size,'status':'Ready'})
     except OSError:pass

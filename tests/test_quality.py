@@ -111,7 +111,7 @@ def test_csv_json_pdf_word_contain_every_checkpoint_and_no_formula_execution(loc
     word='\n'.join(p.text for p in Document(r.path/'AuditPilot_Report.docx').paragraphs)
     pdf='\n'.join(p.extract_text() for p in PdfReader(r.path/'AuditPilot_Report.pdf').pages)
     for row in q.rows:assert row['id'] not in word and row['id'] not in pdf
-    assert 'No confirmed defects recorded' in word and 'No confirmed defects recorded' in pdf
+    assert 'No functional errors identified in the executed test cases' in word and 'No functional errors identified in the executed test cases' in pdf
 
 
 @pytest.mark.integration
@@ -144,7 +144,7 @@ def test_actual_readonly_dom_probes_mask_personal_candidates_without_dom_mutatio
 @pytest.mark.integration
 def test_fixed_baseline_updates_in_managed_browser_without_target_refresh(local_data,browser_options,fixture_site):
     from browser import BrowserAudit
-    url,hits=fixture_site;r=Run({'url':url,**browser_options,'live_browser':True,'skip_external_workers':True,'max_pages':1});q=QualitySuite(r)
+    url,hits=fixture_site;r=Run({'url':url,**browser_options,'live_browser':True,'full_audit':True,'skip_external_workers':True,'max_pages':1});q=QualitySuite(r)
     audit=BrowserAudit(r,queue.Queue());audit.viewports=[(390,844)];original=audit.analyze;seen=[]
     async def inspect(page,slug):
         result=await original(page,slug);await audit.live.update()
@@ -165,7 +165,7 @@ def test_fixed_baseline_visible_prestart_filters_and_downloads(local_data,browse
     from playwright.sync_api import sync_playwright,expect
     r=Run({});q=QualitySuite(r);q.console('https://fixture.invalid','log',sensitive=True);q.finalize();export_quality(r)
     worker=__import__('webserver').Worker();assert len(worker.snapshot()['quality_checks'])==28
-    worker.folder=r.path;worker.state.update(quality_checks=q.rows,checks=r.checks,summary=r.summary(),files=['quality-checks.csv','quality-checks.json'])
+    worker.folder=r.path;worker.state.update(running=True,quality_checks=q.rows,checks=r.checks,summary=r.summary(),files=['quality-checks.csv','quality-checks.json'])
     server=__import__('webserver').Server(0,worker);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as pw:
@@ -200,7 +200,7 @@ def test_each_discovered_module_gets_fixed_checks_and_real_image_policy(local_da
         def do_POST(self):hits.append(('POST',self.path));self.send_response(500);self.end_headers()
     server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
-        url=f'http://127.0.0.1:{server.server_port}/';r=Run({'url':url,**browser_options,'skip_external_workers':True,'max_pages':2});q=QualitySuite(r);audit=BrowserAudit(r,queue.Queue());audit.viewports=[(390,844)]
+        url=f'http://127.0.0.1:{server.server_port}/';r=Run({'url':url,**browser_options,'full_audit':True,'skip_external_workers':True,'max_pages':2});q=QualitySuite(r);audit=BrowserAudit(r,queue.Queue());audit.viewports=[(390,844)]
         asyncio.run(audit.execute());q.finalize()
         assert q.page_count==2 and r.coverage['pages_checked']==2
         modules={sample['module'] for sample in q.index[13]['samples']};assert any(m.endswith('/reports') for m in modules) and url in modules

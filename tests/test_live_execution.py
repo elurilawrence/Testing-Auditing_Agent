@@ -62,7 +62,7 @@ def test_live_focus_pump_runs_even_without_progress_tab(local_data):
 @pytest.mark.integration
 def test_live_tab_is_separate_from_application_and_no_reload(local_data,browser_options,fixture_site):
     from browser import BrowserAudit
-    url,hits=fixture_site;r=Run({'url':url,**browser_options,'live_browser':True,'skip_external_workers':True,'max_pages':1})
+    url,hits=fixture_site;r=Run({'url':url,**browser_options,'full_audit':True,'live_browser':True,'skip_external_workers':True,'max_pages':1})
     audit=BrowserAudit(r,queue.Queue());audit.viewports=[(390,844)];original=audit.analyze;seen=[]
     async def inspect(page,slug):
         result=await original(page,slug)
@@ -84,7 +84,7 @@ def test_frontend_completed_checks_and_visible_browser_failure(local_data,browse
     import os
     r=Run({})
     for status in ['Passed','Needs Review','Blocked','Skipped']:r.add('API','Users','Fixture '+status,'Expected','Actual',status)
-    w=Worker();w.state.update(checks=r.checks,summary=r.summary(),browser_status={'status':'Failed','message':'BROWSER_NOT_INSTALLED: Run python -m playwright install chromium'},document={'name':'guide.md','sections':[{'id':'DOC-001','title':'All API workflows','requirements':['Every feature'],'line':1}]})
+    w=Worker();w.state.update(running=True,checks=r.checks,summary=r.summary(),browser_status={'status':'Failed','message':'BROWSER_NOT_INSTALLED: Run python -m playwright install chromium'},document={'name':'guide.md','sections':[{'id':'DOC-001','title':'All API workflows','requirements':['Every feature'],'line':1}]})
     server=Server(0,w);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as pw:
@@ -107,7 +107,7 @@ def test_engine_exposes_browser_start_failure_without_hiding_completed_work(loca
     result=Engine({'url':url,'headless':True,'skip_external_workers':True,'offline':True},events.append).execute()
     failures=[e for e in events if e['type']=='browser_status' and e['status']=='Failed']
     assert failures and 'BROWSER_NOT_INSTALLED' in failures[0]['message']
-    assert any(c['category']=='Browser' and c['status']=='Blocked' and 'BROWSER_NOT_INSTALLED' in c['actual'] for c in result['checks'])
+    assert any(c['category']=='Browser / Execution' and c['status']=='Blocked' and 'BROWSER_NOT_INSTALLED' in c['actual'] for c in result['checks'])
     assert any(c['status']=='Passed' and c['title']=='Testing guide text read' for c in result['checks'])
     assert not hits
 

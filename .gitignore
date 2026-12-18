@@ -17,10 +17,12 @@ release/
 packaging/payload.zip
 *.pyc
 
+.env
+.env.*
+!.env.example
+*.private.json
+.auditpilot-db.json
 /tools/node/
 /tools/nuclei/
 /tools/opengrep/
-
-# Local DB verification credentials
-*.private.json
-.auditpilot-db.json
+/tools/**/*.exe

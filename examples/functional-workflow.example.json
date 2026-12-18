@@ -1,0 +1,15 @@
+{
+  "auditpilot_document": 1,
+  "pages": ["/records", "/records/import"],
+  "endpoints": [{"method": "GET", "path": "/api/records"}],
+  "crud": [],
+  "ui_crud": [],
+  "functional": [
+    {"id":"TC-001", "name":"Reject invalid email", "page":"/records", "kind":"controls", "steps":[{"action":"fill","label":"Email","value":"invalid-email"},{"action":"assert_invalid","label":"Email"}]},
+    {"id":"TC-002", "name":"Get Template", "page":"/records/import", "kind":"download", "button":"Get Template", "endpoint":"/api/records/template", "format":"xlsx", "headers":["Name","Status"]},
+    {"id":"TC-003", "name":"Download Excel", "page":"/records", "kind":"download", "button":"Download Excel", "endpoint":"/api/records/export", "format":"xlsx", "headers":["Name","Status"]},
+    {"id":"TC-004", "name":"Valid Excel import", "page":"/records/import", "kind":"upload", "file_label":"Excel file", "button":"Upload Excel", "endpoint":"/api/records/upload", "headers":["Name","Status"], "rows":[["{{run_token}}","Active"]], "expected_status":200, "verify_page":"/records"},
+    {"id":"TC-005", "name":"Reject missing mandatory column", "page":"/records/import", "kind":"upload", "file_label":"Excel file", "button":"Upload Excel", "endpoint":"/api/records/upload", "headers":["Name"], "rows":[["{{run_token}}"]], "expected_status":422},
+    {"id":"TC-006", "name":"Reject invalid email via API", "page":"/records", "kind":"api_validation", "collection":"/api/records", "payload":{"name":"{{run_token}}","email":"invalid-email"}, "expected_status":422}
+  ]
+}
